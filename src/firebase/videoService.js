@@ -10,9 +10,9 @@ import {
   arrayUnion,
   serverTimestamp,
 } from 'firebase/firestore';
-import { ref, uploadBytesResumable, getDownloadURL } from 'firebase/storage';
-import { db, storage, isFirebaseConfigured } from './config';
+import { db, isFirebaseConfigured } from './config';
 import { INITIAL_VIDEOS } from '../data/mockVideos';
+import { uploadVideoToCloudinary } from '../services/cloudinaryService';
 
 const COLLECTION_NAME = 'videos';
 
@@ -39,7 +39,8 @@ export function subscribeVideos(onVideosUpdate, onError) {
             id: docSnap.id,
             ...docSnap.data(),
           }));
-          onVideosUpdate(loadedVideos);
+          // Unir videos en la nube de todos los usuarios + videos base
+          onVideosUpdate([...loadedVideos, ...INITIAL_VIDEOS]);
         }
       },
       (error) => {
@@ -58,42 +59,23 @@ export function subscribeVideos(onVideosUpdate, onError) {
 }
 
 /**
- * Sube un archivo de video a Firebase Storage y guarda el documento en Firestore
+ * Sube un archivo de video a Cloudinary (CDN de alta velocidad) y guarda el documento en Firestore
  */
 export async function uploadVideoToFirebase(file, videoMeta, onProgress) {
-  if (!isFirebaseConfigured || !db || !storage) {
-    // Si no está configurado Firebase aún, retornamos el video con URL local
-    return {
-      id: 'local-' + Date.now(),
-      videoUrl: URL.createObjectURL(file),
-      ...videoMeta,
-      stats: { likes: 0, comments: 0, bookmarks: 0, shares: 0 },
-      isLiked: false,
-      isBookmarked: false,
-      comments: [],
-    };
+  // 1. Subir el archivo de video a Cloudinary con el preset sin firma
+  let downloadURL = '';
+  let cloudThumbnail = '';
+
+  try {
+    const cloudRes = await uploadVideoToCloudinary(file, (prog) => {
+      if (onProgress) onProgress(prog);
+    });
+    downloadURL = cloudRes.videoUrl;
+    cloudThumbnail = cloudRes.thumbnail;
+  } catch (cloudErr) {
+    console.error('Error al subir video a Cloudinary:', cloudErr);
+    throw cloudErr;
   }
-
-  // 1. Subir el archivo binario a Storage
-  const fileExt = (file.name && typeof file.name === 'string') ? (file.name.split('.').pop() || 'mp4') : 'mp4';
-  const filePath = `videos/${Date.now()}_${Math.random().toString(36).substring(2, 8)}.${fileExt}`;
-  const storageRef = ref(storage, filePath);
-  const uploadTask = uploadBytesResumable(storageRef, file);
-
-  const downloadURL = await new Promise((resolve, reject) => {
-    uploadTask.on(
-      'state_changed',
-      (snapshot) => {
-        const progress = (snapshot.bytesTransferred / snapshot.totalBytes) * 100;
-        if (onProgress) onProgress(Math.round(progress));
-      },
-      (error) => reject(error),
-      async () => {
-        const url = await getDownloadURL(uploadTask.snapshot.ref);
-        resolve(url);
-      }
-    );
-  });
 
   // 2. Guardar metadata en Firestore
   const newDoc = {
@@ -106,8 +88,8 @@ export async function uploadVideoToFirebase(file, videoMeta, onProgress) {
       author: videoMeta.author?.username || 'creador',
       cover: 'https://images.unsplash.com/photo-1511671782779-c97d3d27a1d4?w=100&auto=format&fit=crop&q=80',
     },
-    thumbnail: videoMeta.thumbnail || videoMeta.cover || '',
-    cover: videoMeta.cover || videoMeta.thumbnail || '',
+    thumbnail: cloudThumbnail || videoMeta.thumbnail || videoMeta.cover || '',
+    cover: cloudThumbnail || videoMeta.cover || videoMeta.thumbnail || '',
     product: videoMeta.product || null,
     whatsapp: videoMeta.whatsapp || '',
     telegram: videoMeta.telegram || '',
@@ -124,10 +106,18 @@ export async function uploadVideoToFirebase(file, videoMeta, onProgress) {
     createdAt: serverTimestamp(),
   };
 
-  const docRef = await addDoc(collection(db, COLLECTION_NAME), newDoc);
+  let docId = 'doc-' + Date.now();
+  if (db) {
+    try {
+      const docRef = await addDoc(collection(db, COLLECTION_NAME), newDoc);
+      docId = docRef.id;
+    } catch (dbErr) {
+      console.warn('Error guardando en Firestore:', dbErr);
+    }
+  }
 
   return {
-    id: docRef.id,
+    id: docId,
     ...newDoc,
     isLiked: false,
     isBookmarked: false,
