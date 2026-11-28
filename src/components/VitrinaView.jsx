@@ -61,12 +61,12 @@ export default function VitrinaView({ currentUser, onBack, openStore = false, is
   const tunnelVitrinaUrl = 'https://attended-flags-incorporated-bacteria.trycloudflare.com/';
 
   // En la App Nativa APK, siempre usar la URL segura oficial de producción (HTTPS)
-  const baseUrl = isNative
-    ? 'https://vitrinaspot.onrender.com/'
-    : (isTunnel ? tunnelVitrinaUrl : (isLocal ? 'http://127.0.0.1:4000/' : 'https://vitrinaspot.onrender.com/'));
-  const externalUrl = isNative
-    ? 'https://vitrinaspot.onrender.com/'
-    : (isTunnel ? tunnelVitrinaUrl : (isLocal ? 'http://127.0.0.1:4000/' : 'https://vitrinaspot.onrender.com/'));
+  const baseUrl = isLocal ? 'http://127.0.0.1:4000/' : tunnelVitrinaUrl;
+
+
+  const externalUrl = isLocal ? 'http://127.0.0.1:4000/' : tunnelVitrinaUrl;
+
+
 
   const params = new URLSearchParams();
   params.set('v', '29.7');
