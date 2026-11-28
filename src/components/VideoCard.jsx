@@ -345,7 +345,7 @@ function VideoCard({
           src={posterUrl}
           alt="Vista previa video"
           className={`absolute inset-0 w-full h-full object-cover pointer-events-none z-[2] transition-opacity duration-300 ${
-            isPlaying && isFrameReady && !isBuffering && !hasPlaybackError ? 'opacity-0 pointer-events-none' : 'opacity-100'
+            isFrameReady && !hasPlaybackError ? 'opacity-0 pointer-events-none' : 'opacity-100'
           }`}
           loading="eager"
         />
@@ -434,6 +434,17 @@ function VideoCard({
           <span className="text-[10px] bg-white/10 px-2.5 py-1 rounded-full text-zinc-300 font-semibold border border-white/10">
             ↓ Desliza para el siguiente
           </span>
+        </div>
+      )}
+
+      {/* Indicador de Pausa en Centro (Estilo TikTok / Reels) */}
+      {!isPlaying && isFrameReady && isActive && !isBuffering && !hasPlaybackError && (
+        <div className="absolute inset-0 flex items-center justify-center pointer-events-none z-20 animate-in fade-in zoom-in-75 duration-150">
+          <div className="w-16 h-16 rounded-full bg-black/40 backdrop-blur-sm border border-white/20 flex items-center justify-center shadow-2xl">
+            <svg className="w-8 h-8 text-white/90 translate-x-0.5" fill="currentColor" viewBox="0 0 24 24">
+              <path d="M8 5v14l11-7z" />
+            </svg>
+          </div>
         </div>
       )}
 
