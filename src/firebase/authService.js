@@ -24,7 +24,15 @@ const googleProvider = new GoogleAuthProvider();
 export async function registerWithFirebase({ email, password, name, username }) {
   const cleanEmail = email.toLowerCase().trim();
   const cleanUsername = (username || cleanEmail.split('@')[0]).replace(/^@/, '').toLowerCase().trim();
-  const avatarUrl = `https://images.unsplash.com/photo-${1535713875002 + Math.floor(Math.random() * 1000)}?w=200&auto=format&fit=crop&q=80`;
+  const avatarPool = [
+    'https://images.unsplash.com/photo-1535713875002-d1d0cf377fde?w=200&auto=format&fit=crop&q=80',
+    'https://images.unsplash.com/photo-1534528741775-53994a69daeb?w=200&auto=format&fit=crop&q=80',
+    'https://images.unsplash.com/photo-1539571696357-5a69c17a67c6?w=200&auto=format&fit=crop&q=80',
+    'https://images.unsplash.com/photo-1517841905240-472988babdf9?w=200&auto=format&fit=crop&q=80',
+    'https://images.unsplash.com/photo-1507003211169-0a1dd7228f2d?w=200&auto=format&fit=crop&q=80',
+    'https://images.unsplash.com/photo-1524504388940-b1c1722653e1?w=200&auto=format&fit=crop&q=80',
+  ];
+  const avatarUrl = avatarPool[Math.floor(Math.random() * avatarPool.length)];
 
   let uid = 'usr_' + Date.now().toString(36) + '_' + Math.floor(100 + Math.random() * 900);
 

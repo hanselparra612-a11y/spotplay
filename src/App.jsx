@@ -344,9 +344,23 @@ export default function App() {
             v.author.id === 'me' ||
             v.author.id === 'user-1794726360816' ||
             v.author.username?.toLowerCase() === 'leonardo' ||
+            v.author.username?.toLowerCase() === 'spot play' ||
+            v.author.username?.toLowerCase() === 'spotplay' ||
             v.author.username === 'nuevo_creador' ||
+            v.author.username === 'creador_5598' ||
             v.author.name === 'Mi Perfil Creador' ||
-            v.author.name === 'Leonardo parra';
+            v.author.name === 'Leonardo parra' ||
+            v.author.name?.toLowerCase().includes('spot play');
+
+          const followedCreators = new Set(loadPersistedFollows());
+          const isOwnerFollowing = Boolean(
+            v.author?.isFollowing ||
+            followedCreators.has('user-1794726360816') ||
+            followedCreators.has('spot play') ||
+            followedCreators.has('spotplay') ||
+            followedCreators.has('leonardo') ||
+            followedCreators.has('me')
+          );
 
           if (isLeonardo) {
             const authorLeo = {
@@ -356,13 +370,19 @@ export default function App() {
               avatar: CURRENT_USER.avatar,
               bio: CURRENT_USER.bio,
               isVerified: true,
-              followersCount: 0,
-              followingCount: 0,
-              likesCount: 0,
+              isFollowing: isOwnerFollowing,
+              followersCount: typeof v.author?.followersCount === 'number' ? v.author.followersCount : 0,
+              followingCount: typeof v.author?.followingCount === 'number' ? v.author.followingCount : 0,
+              likesCount: typeof v.author?.likesCount === 'number' ? v.author.likesCount : 0,
             };
             return [CURRENT_USER.id, authorLeo];
           }
-          return [v.author?.id || v.author?.username, v.author];
+          const isTargetFollowing = Boolean(
+            v.author?.isFollowing ||
+            (v.author?.id && followedCreators.has(v.author.id)) ||
+            (v.author?.username && followedCreators.has(v.author.username))
+          );
+          return [v.author?.id || v.author?.username, { ...v.author, isFollowing: isTargetFollowing }];
         })
     ).values()
   ).filter(Boolean);
