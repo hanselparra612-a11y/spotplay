@@ -1,6 +1,9 @@
 // Capa de persistencia en LocalStorage para guardar cambios offline y mantener datos
 import { INITIAL_VIDEOS, CURRENT_USER, SEED_CREATORS_MAP } from '../data/mockVideos.js';
 
+export const OWNER_USER_ID = 'user-1794726360816';
+export const OWNER_DEVICE_KEY = 'spotplay_is_owner_device_v1';
+
 // Purga forzada de caché para eliminar perfiles/videos de prueba antiguos y limpiar likes automáticos residuales
 const PURGE_KEY = 'spotplay_purge_v8_clean_likes_white';
 if (typeof window !== 'undefined' && localStorage.getItem(PURGE_KEY) !== 'done') {
@@ -28,6 +31,31 @@ if (typeof window !== 'undefined' && localStorage.getItem(PURGE_KEY) !== 'done')
     }
     localStorage.setItem(PURGE_KEY, 'done');
   } catch (e) {}
+}
+
+// Purga forzada v9: Aislar sesiones de visitantes para que NUNCA hereden el perfil del dueño
+const PURGE_V9_KEY = 'spotplay_purge_v9_guest_isolation';
+if (typeof window !== 'undefined' && localStorage.getItem(PURGE_V9_KEY) !== 'done') {
+  try {
+    const isOwnerDevice = localStorage.getItem(OWNER_DEVICE_KEY) === 'true';
+    const rawDeleted = localStorage.getItem('spotplay_deleted_video_ids_v2');
+    let hasOwnerDeletedVideos = false;
+    try {
+      hasOwnerDeletedVideos = rawDeleted && JSON.parse(rawDeleted)?.length > 0;
+    } catch {}
+
+    if (isOwnerDevice || hasOwnerDeletedVideos) {
+      // Dispositivo legítimo de Leonardo: preservar
+      localStorage.setItem(OWNER_DEVICE_KEY, 'true');
+    } else {
+      // Celular de visitante / otro usuario: forzar reinicio a Modo Invitado
+      localStorage.setItem('spotplay_user_v2', JSON.stringify(GUEST_USER));
+      sessionStorage.removeItem('spotplay_admin_auth');
+    }
+    localStorage.setItem(PURGE_V9_KEY, 'done');
+  } catch (e) {
+    console.warn('Error en purga v9:', e);
+  }
 }
 
 const VIDEOS_STORAGE_KEY = 'spotplay_videos_v4';
@@ -353,14 +381,30 @@ export function loadPersistedUser() {
     const raw = localStorage.getItem(USER_STORAGE_KEY);
     if (!raw) return GUEST_USER;
     const parsed = JSON.parse(raw);
-    if (!parsed || parsed.id === 'guest') {
-      return {
-        ...GUEST_USER,
-        ...(parsed || {}),
-        id: 'guest',
-        name: 'Invitado',
-        username: 'invitado',
-      };
+    if (!parsed || !parsed.id || parsed.id === 'guest') {
+      return GUEST_USER;
+    }
+
+    // Verificar si este dispositivo es legítimamente el del propietario (Leonardo)
+    const isOwnerDevice = typeof window !== 'undefined' && localStorage.getItem(OWNER_DEVICE_KEY) === 'true';
+    const rawDeleted = typeof window !== 'undefined' ? localStorage.getItem(DELETED_VIDEOS_KEY) : null;
+    let hasOwnerDeletedVideos = false;
+    try {
+      hasOwnerDeletedVideos = rawDeleted && JSON.parse(rawDeleted)?.length > 0;
+    } catch {}
+
+    const isOwnerId = parsed.id === OWNER_USER_ID || parsed.id === 'me';
+
+    if (isOwnerId) {
+      if (!isOwnerDevice && !hasOwnerDeletedVideos) {
+        // Es otro celular con la sesión vieja guardada en localStorage: cambiar a Invitado
+        localStorage.setItem(USER_STORAGE_KEY, JSON.stringify(GUEST_USER));
+        return GUEST_USER;
+      }
+      // Es el celular real de Leonardo: marcar como verificado
+      if (typeof window !== 'undefined') {
+        localStorage.setItem(OWNER_DEVICE_KEY, 'true');
+      }
     }
 
     const rawTransactions =
@@ -402,8 +446,8 @@ export function loadPersistedUser() {
     const cleanFollowing = typeof parsed.followingCount === 'number' ? parsed.followingCount : 0;
     const cleanLikes = typeof parsed.likesCount === 'number' ? parsed.likesCount : 0;
 
-    const cleanId = (!parsed.id || parsed.id === 'me') ? CURRENT_USER.id : parsed.id;
-    const isLeonardo = cleanId === CURRENT_USER.id || parsed.username === 'Leonardo';
+    const cleanId = (!parsed.id || parsed.id === 'me') ? OWNER_USER_ID : parsed.id;
+    const isLeonardo = isOwnerId && (isOwnerDevice || hasOwnerDeletedVideos);
     const cleanName = (!parsed.name || parsed.name === 'Mi Perfil Creador' || parsed.name === 'nuevo_creador')
       ? (isLeonardo ? CURRENT_USER.name : 'Usuario')
       : parsed.name;
@@ -430,6 +474,13 @@ export function loadPersistedUser() {
   } catch (err) {
     return GUEST_USER;
   }
+}
+
+export function markAsOwnerDevice(user = CURRENT_USER) {
+  try {
+    localStorage.setItem(OWNER_DEVICE_KEY, 'true');
+    localStorage.setItem(USER_STORAGE_KEY, JSON.stringify(user));
+  } catch (e) {}
 }
 
 export function savePersistedUser(user) {

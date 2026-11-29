@@ -6,6 +6,7 @@ import {
   loginWithFirebase,
   loginWithGoogle,
 } from '../firebase/authService';
+import { CURRENT_USER } from '../data/mockVideos';
 
 export default function AuthModal({ isOpen, onClose, onAuthSuccess, initialRegisterMode = true }) {
   const [isRegisterMode, setIsRegisterMode] = useState(initialRegisterMode);
@@ -42,6 +43,29 @@ export default function AuthModal({ isOpen, onClose, onAuthSuccess, initialRegis
       alert(err.message || 'No se pudo completar la autenticación.');
     } finally {
       setIsSubmitting(false);
+    }
+  };
+
+  const handleOwnerPinLogin = () => {
+    const pin = prompt('👑 Ingresa el PIN Maestro de Propietario:');
+    if (!pin) return;
+    if (pin.trim() === '1986') {
+      try {
+        localStorage.setItem('spotplay_is_owner_device_v1', 'true');
+        sessionStorage.setItem('spotplay_admin_auth', 'true');
+        const ownerUser = {
+          ...CURRENT_USER,
+          id: 'user-1794726360816',
+        };
+        localStorage.setItem('spotplay_user_v2', JSON.stringify(ownerUser));
+        onAuthSuccess(ownerUser);
+        alert('👑 ¡Bienvenido de nuevo, Leonardo! Sesión oficial de Propietario activada.');
+        onClose();
+      } catch (e) {
+        console.error(e);
+      }
+    } else {
+      alert('❌ PIN de Propietario incorrecto.');
     }
   };
 
@@ -229,6 +253,18 @@ export default function AuthModal({ isOpen, onClose, onAuthSuccess, initialRegis
               </>
             )}
           </button>
+
+          {/* Acceso Rapido Propietario */}
+          <div className="pt-2 border-t border-white/10 text-center">
+            <button
+              type="button"
+              onClick={handleOwnerPinLogin}
+              className="text-[11px] text-amber-400 hover:text-amber-300 font-bold flex items-center justify-center gap-1.5 mx-auto active:scale-95 transition-transform"
+            >
+              <span>👑</span>
+              <span>¿Eres Leonardo? Acceso Propietario (PIN)</span>
+            </button>
+          </div>
 
           {/* Toggle entre Iniciar sesión y Registrarse */}
           <div className="text-center pt-2">

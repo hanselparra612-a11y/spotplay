@@ -5,6 +5,8 @@ import {
   onSnapshot,
   addDoc,
   doc,
+  setDoc,
+  deleteDoc,
   updateDoc,
   increment,
   arrayUnion,
@@ -39,8 +41,16 @@ export function subscribeVideos(onVideosUpdate, onError) {
             id: docSnap.id,
             ...docSnap.data(),
           }));
-          // Unir videos en la nube de todos los usuarios + videos base
-          onVideosUpdate([...loadedVideos, ...INITIAL_VIDEOS]);
+
+          // Evitar videos duplicados entre Firestore y INITIAL_VIDEOS
+          const existingDescriptions = new Set(
+            loadedVideos.map((v) => (v.description || '').trim().toLowerCase()).filter(Boolean)
+          );
+          const nonDupeInitial = INITIAL_VIDEOS.filter(
+            (v) => !existingDescriptions.has((v.description || '').trim().toLowerCase())
+          );
+
+          onVideosUpdate([...loadedVideos, ...nonDupeInitial]);
         }
       },
       (error) => {
@@ -59,10 +69,63 @@ export function subscribeVideos(onVideosUpdate, onError) {
 }
 
 /**
+ * Elimina físicamente un video de Firestore
+ */
+export async function deleteFirestoreVideo(videoId) {
+  if (!isFirebaseConfigured || !db || !videoId) return;
+  try {
+    const videoRef = doc(db, COLLECTION_NAME, videoId);
+    await deleteDoc(videoRef);
+    console.log('🗑️ Video eliminado de Firestore:', videoId);
+  } catch (error) {
+    console.warn('Error al eliminar video de Firestore:', error);
+  }
+}
+
+/**
+ * Sincroniza la lista global de videos eliminados en la nube
+ */
+export async function syncDeletedVideoIdsToCloud(deletedIds) {
+  if (!isFirebaseConfigured || !db || !Array.isArray(deletedIds) || deletedIds.length === 0) return;
+  try {
+    const ref = doc(db, 'system', 'deleted_videos');
+    await setDoc(ref, { ids: deletedIds, updatedAt: serverTimestamp() }, { merge: true });
+    console.log('✅ IDs eliminados sincronizados en la nube:', deletedIds.length);
+  } catch (error) {
+    console.warn('Error al sincronizar IDs eliminados con Firestore:', error);
+  }
+}
+
+/**
+ * Escucha la lista global de videos eliminados en Firestore
+ */
+export function subscribeDeletedVideoIds(onUpdate) {
+  if (!isFirebaseConfigured || !db) return () => {};
+  try {
+    const ref = doc(db, 'system', 'deleted_videos');
+    return onSnapshot(
+      ref,
+      (snap) => {
+        if (snap.exists()) {
+          const data = snap.data();
+          if (Array.isArray(data?.ids)) {
+            onUpdate(new Set(data.ids));
+          }
+        }
+      },
+      (err) => {
+        console.warn('Error al escuchar deleted_videos:', err);
+      }
+    );
+  } catch (error) {
+    return () => {};
+  }
+}
+
+/**
  * Sube un archivo de video a Cloudinary (CDN de alta velocidad) y guarda el documento en Firestore
  */
 export async function uploadVideoToFirebase(file, videoMeta, onProgress) {
-  // 1. Subir el archivo de video a Cloudinary con el preset sin firma
   let downloadURL = '';
   let cloudThumbnail = '';
 

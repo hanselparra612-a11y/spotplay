@@ -53,6 +53,9 @@ import {
   getDeletedVideoIds,
   markVideoAsDeleted,
   addOfficialBroadcast,
+  OWNER_USER_ID,
+  OWNER_DEVICE_KEY,
+  markAsOwnerDevice,
 } from './utils/storage';
 import {
   saveVideoToIndexedDB,
@@ -64,6 +67,9 @@ import {
   toggleFirestoreLike,
   toggleFirestoreBookmark,
   addFirestoreComment,
+  deleteFirestoreVideo,
+  syncDeletedVideoIdsToCloud,
+  subscribeDeletedVideoIds,
 } from './firebase/videoService';
 import { isFirebaseConfigured } from './firebase/config';
 
@@ -447,6 +453,10 @@ export default function App() {
               if (!prev || prev.id === 'guest') {
                 return prev || GUEST_USER;
               }
+              const isOwnerDevice = typeof window !== 'undefined' && localStorage.getItem(OWNER_DEVICE_KEY) === 'true';
+              if (!isOwnerDevice && prev.id === OWNER_USER_ID) {
+                return GUEST_USER;
+              }
               const isOwner = prev.id === 'user-1794726360816' || prev.email === 'leonardoescarlata6@gmail.com' || prev.username === 'Leonardo';
               if (isOwner) {
                 const ownerUser = serverUsers.find(
@@ -543,6 +553,43 @@ export default function App() {
     savePersistedUser(currentUser);
   }, [currentUser]);
 
+
+  // Sincronizar videos eliminados en Firestore para que se reflejen en todos los celulares
+  useEffect(() => {
+    const unsubDeleted = subscribeDeletedVideoIds((cloudDeletedSet) => {
+      if (cloudDeletedSet && cloudDeletedSet.size > 0) {
+        const localDeleted = getDeletedVideoIds();
+        let changed = false;
+        cloudDeletedSet.forEach((id) => {
+          if (!localDeleted.has(id)) {
+            localDeleted.add(id);
+            changed = true;
+          }
+        });
+        if (changed) {
+          try {
+            localStorage.setItem('spotplay_deleted_video_ids_v2', JSON.stringify(Array.from(localDeleted)));
+            setVideos((prev) => prev.filter((v) => !localDeleted.has(v.id)));
+          } catch {}
+        }
+      }
+    });
+
+    const isOwner = typeof window !== 'undefined' && localStorage.getItem(OWNER_DEVICE_KEY) === 'true';
+    if (isOwner) {
+      const localDeleted = Array.from(getDeletedVideoIds());
+      if (localDeleted.length > 0) {
+        syncDeletedVideoIdsToCloud(localDeleted);
+        localDeleted.forEach((vidId) => {
+          deleteFirestoreVideo(vidId);
+        });
+      }
+    }
+
+    return () => {
+      if (typeof unsubDeleted === 'function') unsubDeleted();
+    };
+  }, []);
 
   // Real-time Firestore sync
   useEffect(() => {
@@ -1002,6 +1049,11 @@ export default function App() {
     const targetVideo = videos.find((v) => v.id === videoId);
     // 🛡️ Registrar en la lista negra permanente para que nunca vuelva a resucitar
     markVideoAsDeleted(videoId, targetVideo?.description);
+    deleteFirestoreVideo(videoId);
+    try {
+      const updatedDeleted = Array.from(getDeletedVideoIds());
+      syncDeletedVideoIdsToCloud(updatedDeleted);
+    } catch {}
 
     // 🗑️ Eliminar permanentemente del servidor central y de IndexedDB
     fetch(getApiUrl('/api/videos/' + videoId), { method: 'DELETE' }).catch(() => {});
