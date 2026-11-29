@@ -1,7 +1,7 @@
 import React, { useState, useEffect, useRef } from 'react';
 import { Capacitor } from '@capacitor/core';
 
-export default function VitrinaView({ currentUser, onBack, openStore = false, isVisible = true }) {
+export default function VitrinaView({ currentUser, onBack, onOpenAuth, openStore = false, isVisible = true }) {
   const [isLoading, setIsLoading] = useState(true);
   const [iframeKey, setIframeKey] = useState(1);
   const iframeRef = useRef(null);
@@ -20,7 +20,7 @@ export default function VitrinaView({ currentUser, onBack, openStore = false, is
     return () => clearInterval(interval);
   }, []);
 
-  // Escuchar mensajes nativos de Vitrina (ej: retorno al feed)
+  // Escuchar mensajes nativos de Vitrina (ej: retorno al feed, abrir autenticación)
   useEffect(() => {
     const handleMessage = (event) => {
       if (event.data && event.data.type === 'SPOTPLAY_NAVIGATE') {
@@ -28,10 +28,15 @@ export default function VitrinaView({ currentUser, onBack, openStore = false, is
           onBack();
         }
       }
+      if (event.data && event.data.type === 'SPOTPLAY_NAVIGATE_AUTH') {
+        if (onOpenAuth) {
+          onOpenAuth(event.data.mode || 'register');
+        }
+      }
     };
     window.addEventListener('message', handleMessage);
     return () => window.removeEventListener('message', handleMessage);
-  }, [onBack]);
+  }, [onBack, onOpenAuth]);
 
   // Si openStore cambia dinámicamente, sincronizamos con la vitrina ya cargada
   useEffect(() => {

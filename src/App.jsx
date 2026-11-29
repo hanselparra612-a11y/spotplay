@@ -2220,6 +2220,10 @@ export default function App() {
             <VitrinaView
               currentUser={currentUser}
               onBack={() => setCurrentTab('feed')}
+              onOpenAuth={(mode) => {
+                setAuthInitialRegister(mode !== 'login');
+                setIsAuthOpen(true);
+              }}
               openStore={vitrinaOpenStore}
               isVisible={currentTab === 'vitrina'}
             />
