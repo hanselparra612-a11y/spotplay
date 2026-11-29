@@ -86,13 +86,18 @@ export default function handler(req, res) {
   }
 
   if (!thumb) {
-    if (videoId.startsWith('vid-')) {
+    if (known && known.thumb) {
+      thumb = known.thumb;
+    } else if (videoId.startsWith('vid-')) {
       thumb = `${origin}/uploads/vitrina/${videoId}.jpg`;
-    } else if (videoId) {
-      thumb = `${origin}/uploads/thumbnails/${videoId}.jpg`;
     } else {
       thumb = `${origin}/spotplay-vitrina-banner.jpg`;
     }
+  }
+
+  // Si la miniatura no es una URL absoluta, prepend origin
+  if (thumb && !thumb.startsWith('http://') && !thumb.startsWith('https://')) {
+    thumb = `${origin}${thumb.startsWith('/') ? '' : '/'}${thumb}`;
   }
 
   const canonicalUrl = `${origin}/v/${encodeURIComponent(videoId)}`;

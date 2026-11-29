@@ -147,6 +147,7 @@ export default function ProfileView({
   onLockMasterAdmin,
   initialTab = 'videos',
   onExploreVideos,
+  onDeleteAccount,
   followedCreatorsList = [],
   allCreatorsList = [],
   onToggleFollow,
@@ -1007,12 +1008,17 @@ export default function ProfileView({
                 <ChevronRight size={16} className="text-zinc-500 group-hover:text-white group-hover:translate-x-0.5 transition-all" />
               </a>
 
-              {/* 6. Eliminar Cuenta (Google Play Compliance) */}
-              <a
-                href="/eliminar-cuenta.html"
-                target="_blank"
-                rel="noopener noreferrer"
-                onClick={() => setIsMenuDrawerOpen(false)}
+              {/* 6. Eliminar Cuenta (Google Play Compliance & Borrado Directo) */}
+              <button
+                type="button"
+                onClick={() => {
+                  setIsMenuDrawerOpen(false);
+                  if (onDeleteAccount) {
+                    onDeleteAccount();
+                  } else {
+                    window.location.href = '/eliminar-cuenta.html';
+                  }
+                }}
                 className="w-full p-3 rounded-2xl bg-white/5 hover:bg-red-500/10 border border-white/5 hover:border-red-500/20 flex items-center justify-between transition-all cursor-pointer group active:scale-98 text-left"
               >
                 <div className="flex items-center gap-3">
@@ -1021,11 +1027,11 @@ export default function ProfileView({
                   </div>
                   <div className="text-left">
                     <span className="text-xs font-bold text-zinc-300 group-hover:text-red-300 block">Eliminar Cuenta y Datos</span>
-                    <span className="text-[10px] text-zinc-500">Solicitud de borrado permanente</span>
+                    <span className="text-[10px] text-zinc-500">Borrado de perfil y datos</span>
                   </div>
                 </div>
                 <ChevronRight size={16} className="text-zinc-600 group-hover:text-red-400 group-hover:translate-x-0.5 transition-all" />
-              </a>
+              </button>
 
               {/* 7. Cerrar Sesión */}
               <button

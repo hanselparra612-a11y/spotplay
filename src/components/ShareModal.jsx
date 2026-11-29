@@ -36,30 +36,66 @@ export default function ShareModal({
   const authorName = video.author?.username || video.author?.name || 'Creador';
   const videoDesc = video.description || 'Mira este video en Spot Play';
 
-  // Enlace limpio y profesional sin parámetros largos que ensucien el chat
-  const shareUrl = `${origin}/v/${encodeURIComponent(video.id)}`;
+  // Extraer miniatura limpia y válida para WhatsApp y Open Graph (nunca base64 ni blob en la URL)
+  let cleanCover = '';
+  const rawCover = video.cover || video.thumbnail;
+  if (rawCover && typeof rawCover === 'string') {
+    if (rawCover.startsWith('http://') || rawCover.startsWith('https://')) {
+      cleanCover = rawCover;
+    } else if (rawCover.startsWith('/') && !rawCover.startsWith('/uploads/thumbnails/')) {
+      cleanCover = `${origin}${rawCover}`;
+    }
+  }
+
+  // Construir parámetros Open Graph para generar tarjeta de previsualización con imagen en WhatsApp
+  const shareParams = new URLSearchParams();
+  if (cleanCover) shareParams.set('t', cleanCover);
+  if (authorName && authorName !== 'Creador') shareParams.set('a', authorName);
+  if (videoDesc && videoDesc !== 'Mira este video en Spot Play') shareParams.set('d', videoDesc.slice(0, 100));
+  if (video.product?.name) {
+    shareParams.set('p', video.product.name);
+    if (video.product.price) shareParams.set('pr', `$${video.product.price.toLocaleString('es-CO')} COP`);
+  }
+
+  const querySuffix = shareParams.toString() ? `?${shareParams.toString()}` : '';
+  const shareUrl = `${origin}/v/${encodeURIComponent(video.id)}${querySuffix}`;
   const shareTitle = `🎬 Mira este video de @${authorName} en Spot Play`;
   const shareText = `🔥 ¡Mira este video en Spot Play!: "${videoDesc.slice(0, 80)}" 👇\n${shareUrl}`;
 
   const triggerShareCount = () => {
-    if (onShareSuccess) {
-      onShareSuccess(video.id);
+    try {
+      if (onShareSuccess) {
+        onShareSuccess(video.id);
+      }
+    } catch (err) {
+      console.warn('Error al actualizar contador de compartir:', err);
     }
   };
 
   // 1. Motor de WhatsApp (Web y Móvil)
   const handleShareWhatsApp = () => {
-    const encoded = encodeURIComponent(shareText);
-    const waUrl = `https://api.whatsapp.com/send?text=${encoded}`;
-    window.open(waUrl, '_blank', 'noopener,noreferrer');
+    try {
+      const encoded = encodeURIComponent(shareText);
+      const waUrl = `https://api.whatsapp.com/send?text=${encoded}`;
+      const win = window.open(waUrl, '_blank', 'noopener,noreferrer');
+      if (!win) {
+        window.location.href = waUrl;
+      }
+    } catch (e) {
+      console.warn('Error al abrir WhatsApp:', e);
+    }
     triggerShareCount();
     onClose();
   };
 
   // 2. Motor de Telegram
   const handleShareTelegram = () => {
-    const tgUrl = `https://t.me/share/url?url=${encodeURIComponent(shareUrl)}&text=${encodeURIComponent(shareText)}`;
-    window.open(tgUrl, '_blank', 'noopener,noreferrer');
+    try {
+      const tgUrl = `https://t.me/share/url?url=${encodeURIComponent(shareUrl)}&text=${encodeURIComponent(shareText)}`;
+      window.open(tgUrl, '_blank', 'noopener,noreferrer');
+    } catch (e) {
+      console.warn('Error al abrir Telegram:', e);
+    }
     triggerShareCount();
     onClose();
   };

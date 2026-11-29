@@ -280,10 +280,15 @@
 
       // 1. Limpieza de almacenamiento local del navegador
       try {
+        localStorage.removeItem('spotplay_user_v2');
         localStorage.removeItem('spotplay_persisted_user');
+        localStorage.removeItem('spotplay_auth_user');
+        localStorage.removeItem('spotplay_owner_pin_authenticated_v13');
+        localStorage.removeItem('spotplay_is_owner_device_v1');
         localStorage.removeItem('spotplay_likes_v1');
         localStorage.removeItem('spotplay_bookmarks_v1');
         localStorage.removeItem('spotplay_coins');
+        localStorage.removeItem('spotplay_wallet');
         sessionStorage.clear();
       } catch (err) {}
 

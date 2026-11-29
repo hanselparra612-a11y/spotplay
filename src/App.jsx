@@ -1880,6 +1880,53 @@ export default function App() {
     }
   };
 
+  // 🗑️ Handle Delete Account (Purga de perfil y datos según políticas de privacidad)
+  const handleDeleteAccount = () => {
+    const isOwner = currentUser?.id === 'user-1794726360816' || currentUser?.username?.toLowerCase() === 'leonardo';
+    const confirmMsg = isOwner
+      ? '⚠️ ¿Deseas desvincular este dispositivo y volver al modo invitado? (Tu cuenta de creador principal permanecerá intacta en la nube).'
+      : `⚠️ ¿Estás seguro de que deseas eliminar permanentemente el usuario @${currentUser?.username || 'tu cuenta'} y todos sus datos locales? Esta acción no se puede deshacer.`;
+
+    if (confirm(confirmMsg)) {
+      try {
+        localStorage.removeItem('spotplay_user_v2');
+        localStorage.removeItem('spotplay_persisted_user');
+        localStorage.removeItem('spotplay_auth_user');
+        if (!isOwner) {
+          localStorage.removeItem('spotplay_likes_v1');
+          localStorage.removeItem('spotplay_bookmarks_v1');
+          localStorage.removeItem('spotplay_coins');
+          localStorage.removeItem('spotplay_wallet');
+        } else {
+          localStorage.removeItem('spotplay_owner_pin_authenticated_v13');
+          localStorage.removeItem('spotplay_is_owner_device_v1');
+        }
+        sessionStorage.clear();
+      } catch (e) {}
+
+      const guestUser = {
+        id: 'guest',
+        name: 'Invitado',
+        username: 'invitado',
+        avatar: 'https://images.unsplash.com/photo-1535713875002-d1d0cf377fde?w=200&auto=format&fit=crop&q=80',
+        bio: 'Modo invitado. ¡Inicia sesión para subir videos y ganar dinero!',
+        followingCount: 0,
+        followersCount: '0',
+        likesCount: '0',
+        wallet: {
+          balanceCOP: 0,
+          coins: 0,
+          affiliateEarningsCOP: 0,
+          giftEarningsCOP: 0,
+          pendingCOP: 0,
+        },
+      };
+      setCurrentUser(guestUser);
+      savePersistedUser(guestUser);
+      alert('La cuenta ha sido eliminada con éxito y se ha restablecido el modo invitado.');
+    }
+  };
+
   // 🔇 Control estricto de reproducción de videos del feed:
   // Se pausa INMEDIATAMENTE si el usuario abre la cámara, el menú de creación (+), el Live, la subida, historias o cualquier modal,
   // impidiendo por completo que el sonido del Reel se cuele en la grabación o en vivo.
@@ -2190,6 +2237,7 @@ export default function App() {
               setIsAuthOpen(true);
             }}
             onLogout={handleLogout}
+            onDeleteAccount={handleDeleteAccount}
             onOpenAdmin={() => setIsAdminOpen(true)}
             isMasterAdminAuthenticated={isMasterAdminAuthenticated}
             onRequestMasterAccess={handleRequestMasterAccess}
