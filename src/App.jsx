@@ -32,7 +32,7 @@ const CameraRecorder = lazy(() => import('./components/CameraRecorder'));
 const VitrinaView = lazy(() => import('./components/VitrinaView'));
 const LiveStreamModal = lazy(() => import('./components/LiveStreamModal'));
 const AdminMasterDashboard = lazy(() => import('./components/AdminMasterDashboard'));
-import { SEED_CREATORS_MAP } from './data/mockVideos';
+import { SEED_CREATORS_MAP, CURRENT_USER } from './data/mockVideos';
 import { getApiUrl } from './utils/apiUrl';
 import {
   loadPersistedVideos,
@@ -670,11 +670,15 @@ export default function App() {
           .map((v) => {
             const isLiked = userLikes.has(v.id);
             const rawLikes = typeof v.stats?.likes === 'number' ? v.stats.likes : 0;
-            const isLeo = !v.author || v.author.id === 'user-1794726360816' || v.author.username === 'Spot play' || v.author.name === 'Spot play' || v.author.username === 'Leonardo' || v.author.name === 'Leonardo';
-            const ownerAvatar = ownerProfileRef.current?.avatar;
+            const isAccidentalCreator = v.author?.username === 'creador_5598' || (v.author?.username && v.author.username.startsWith('creador_'));
+            const isLeo = !v.author || v.author.id === 'user-1794726360816' || v.author.username === 'Spot play' || v.author.name === 'Spot play' || v.author.username === 'Leonardo' || v.author.name === 'Leonardo' || isAccidentalCreator;
+            const ownerAvatar = ownerProfileRef.current?.avatar || CURRENT_USER?.avatar;
+            const author = isAccidentalCreator
+              ? { ...CURRENT_USER, isVerified: true }
+              : (isLeo && ownerAvatar ? { ...v.author, avatar: ownerAvatar } : v.author);
             return {
               ...v,
-              author: isLeo && ownerAvatar ? { ...v.author, avatar: ownerAvatar } : v.author,
+              author,
               isLiked,
               isBookmarked: userBookmarks.has(v.id),
               stats: {
@@ -2217,7 +2221,7 @@ export default function App() {
               if (currentUser.username && v.author?.username?.toLowerCase() === currentUser.username.toLowerCase()) return true;
               const isCurrentUserLeonardo = currentUser.id === 'user-1794726360816' || currentUser.email === 'leonardoescarlata6@gmail.com' || currentUser.username?.toLowerCase() === 'leonardo';
               if (isCurrentUserLeonardo) {
-                return v.author?.id === 'me' || v.author?.id === 'user-1794726360816' || v.author?.name?.toLowerCase().includes('leonardo');
+                return v.author?.id === 'me' || v.author?.id === 'user-1794726360816' || v.author?.name?.toLowerCase().includes('leonardo') || v.author?.username?.toLowerCase().includes('leonardo') || v.author?.username?.startsWith('creador_');
               }
               return false;
             })}
