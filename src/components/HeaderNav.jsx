@@ -1,5 +1,5 @@
 import React, { useRef } from 'react';
-import { Search, Tv, Play, Video, Share2 } from 'lucide-react';
+import { Search, Tv, Play, Video } from 'lucide-react';
 
 export default function HeaderNav({
   activeFeedTab,
@@ -71,18 +71,8 @@ export default function HeaderNav({
         </button>
       </div>
 
-      {/* 2. Lado Derecho: [Compartir App] + [Crear] + [Buscador] */}
+      {/* 2. Lado Derecho: [Crear] + [Buscador] */}
       <div className="flex items-center gap-1.5 sm:gap-2 pointer-events-auto z-10 shrink-0 pr-0.5">
-        {/* Botón Compartir App Spot Play */}
-        <button
-          onClick={onOpenShareApp}
-          className="h-7 sm:h-7.5 px-2 rounded-full flex items-center gap-1 text-white hover:text-white/90 active:scale-90 transition-transform bg-black/45 backdrop-blur-md border border-amber-400/30 shadow-md cursor-pointer shrink-0"
-          title="Compartir Spot Play con Amigos"
-        >
-          <Share2 size={13} strokeWidth={2.2} className="text-[#ffb800]" />
-          <span className="text-[10px] font-bold text-amber-200 hidden xs:inline">Compartir</span>
-        </button>
-
         {/* Botón Crear (Cápsula Dorada Oficial Spot Play) */}
         <button
           onClick={onOpenCreateMenu}
