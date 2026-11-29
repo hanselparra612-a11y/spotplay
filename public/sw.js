@@ -1,5 +1,5 @@
 // Service Worker de SpotPlay para modo PWA Pantalla Completa sin barra de Chrome
-const CACHE_NAME = 'spotplay-cache-v9';
+const CACHE_NAME = 'spotplay-cache-v10';
 
 self.addEventListener('install', () => {
   self.skipWaiting();

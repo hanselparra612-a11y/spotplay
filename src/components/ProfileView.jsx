@@ -377,36 +377,12 @@ export default function ProfileView({
             </span>
           </div>
 
-          <div className="flex items-center justify-between gap-2">
-            <button
-              onClick={onOpenAuth}
-              className="flex-1 py-2.5 rounded-xl bg-white/10 hover:bg-white/15 text-white text-xs font-bold active:scale-95 transition-all border border-white/10 shadow-sm"
-            >
-              Iniciar Sesión
-            </button>
-            <button
-              onClick={() => {
-                if (onRequestMasterAccess) {
-                  onRequestMasterAccess();
-                } else {
-                  const pin = prompt('👑 Ingresa el PIN Maestro de Propietario (Leonardo):');
-                  if (pin && pin.trim() === '1986') {
-                    try {
-                      localStorage.setItem('spotplay_owner_pin_authenticated_v13', 'true');
-                      localStorage.setItem('spotplay_is_owner_device_v1', 'true');
-                      sessionStorage.setItem('spotplay_admin_auth', 'true');
-                      localStorage.setItem('spotplay_user_v2', JSON.stringify(CURRENT_USER));
-                      window.location.reload();
-                    } catch (e) {}
-                  }
-                }
-              }}
-              className="py-2.5 px-3.5 rounded-xl bg-amber-500/15 hover:bg-amber-500/25 text-amber-400 text-xs font-bold active:scale-95 transition-all border border-amber-400/30 flex items-center gap-1.5 shadow-sm"
-            >
-              <span>👑</span>
-              <span>Dueño (PIN)</span>
-            </button>
-          </div>
+          <button
+            onClick={onOpenAuth}
+            className="w-full py-2.5 rounded-xl bg-white/10 hover:bg-white/15 text-white text-xs font-bold active:scale-95 transition-all border border-white/10 shadow-sm"
+          >
+            Iniciar Sesión
+          </button>
         </div>
       )}
 
