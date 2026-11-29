@@ -75,6 +75,11 @@ import {
   syncOwnerProfileToCloud,
   subscribeOwnerProfile,
 } from './firebase/videoService';
+import {
+  toggleFirestoreFollow,
+  subscribeUserFollowers,
+  subscribeUserFollowing,
+} from './firebase/followService';
 import { isFirebaseConfigured } from './firebase/config';
 
 // 🎲 Algoritmo de barajado pseudo-aleatorio Fisher-Yates
@@ -438,14 +443,30 @@ export default function App() {
               const userLikes = new Set(loadPersistedLikes());
               const userBookmarks = new Set(loadPersistedBookmarks());
               const userViews = loadPersistedViews();
+              const followedCreators = new Set(loadPersistedFollows());
               const sanitized = merged.map(({ product, isPromoted, promotedCta, promotedCity, ...v }) => {
                 const thumb = v.thumbnail || v.cover || `/uploads/thumbnails/${v.id}.jpg`;
                 const isLiked = userLikes.has(v.id);
                 const rawLikes = typeof v.stats?.likes === 'number' ? v.stats.likes : 0;
                 const rawViews = typeof v.stats?.views === 'number' ? v.stats.views : 0;
                 const finalViews = Math.max(rawViews, userViews[v.id] || 0);
+                const isOwnerVid = !v.author || v.author.id === 'user-1794726360816' || v.author.id === 'me' || v.author.username?.toLowerCase() === 'spot play' || v.author.name?.toLowerCase() === 'spot play' || v.author.username?.toLowerCase() === 'leonardo' || v.author.name?.toLowerCase() === 'leonardo' || (v.author?.username && v.author.username.startsWith('creador_'));
+                const isFollowing = Boolean(
+                  v.author && (
+                    followedCreators.has(v.author.id) ||
+                    (v.author.username && followedCreators.has(v.author.username)) ||
+                    (isOwnerVid && (
+                      followedCreators.has('user-1794726360816') ||
+                      followedCreators.has('spot play') ||
+                      followedCreators.has('spotplay') ||
+                      followedCreators.has('leonardo') ||
+                      followedCreators.has('me')
+                    ))
+                  )
+                );
                 return {
                   ...v,
+                  author: v.author ? { ...v.author, isFollowing } : v.author,
                   thumbnail: thumb,
                   cover: thumb,
                   isLiked,
@@ -545,8 +566,19 @@ export default function App() {
             .map((v) => {
               const isLiked = userLikes.has(v.id);
               const rawLikes = typeof v.stats?.likes === 'number' ? v.stats.likes : 0;
+              const isOwnerVid = !v.author || v.author.id === 'user-1794726360816' || v.author.id === 'me' || v.author.username?.toLowerCase() === 'spot play' || v.author.name?.toLowerCase() === 'spot play' || v.author.username?.toLowerCase() === 'leonardo' || v.author.name?.toLowerCase() === 'leonardo' || (v.author?.username && v.author.username.startsWith('creador_'));
               const isFollowing = Boolean(
-                v.author && (followedCreators.has(v.author.id) || (v.author.username && followedCreators.has(v.author.username)))
+                v.author && (
+                  followedCreators.has(v.author.id) ||
+                  (v.author.username && followedCreators.has(v.author.username)) ||
+                  (isOwnerVid && (
+                    followedCreators.has('user-1794726360816') ||
+                    followedCreators.has('spot play') ||
+                    followedCreators.has('spotplay') ||
+                    followedCreators.has('leonardo') ||
+                    followedCreators.has('me')
+                  ))
+                )
               );
               return {
                 ...v,
@@ -628,6 +660,68 @@ export default function App() {
     };
   }, [currentUser]);
 
+  // 👥 Sincronización en tiempo real de Seguidores y Seguidos del usuario en sesión
+  useEffect(() => {
+    if (!currentUser || currentUser.id === 'guest') return;
+
+    const unsubFollowers = subscribeUserFollowers(currentUser.id, currentUser.username, (followersCount) => {
+      setCurrentUser((prev) => {
+        if (!prev || prev.id === 'guest') return prev;
+        const currentCount = typeof prev.followersCount === 'number' ? prev.followersCount : (parseInt(prev.followersCount, 10) || 0);
+        if (currentCount === followersCount) return prev;
+        const updated = { ...prev, followersCount };
+        savePersistedUser(updated);
+        return updated;
+      });
+    });
+
+    const unsubFollowing = subscribeUserFollowing(currentUser.id, currentUser.username, (followingCount, followedTargetKeys) => {
+      if (followedTargetKeys && followedTargetKeys.length > 0) {
+        const currentFollowed = new Set(loadPersistedFollows());
+        followedTargetKeys.forEach((k) => currentFollowed.add(k));
+        const updatedArray = Array.from(currentFollowed);
+        savePersistedFollows(updatedArray);
+
+        setVideos((prevVids) =>
+          prevVids.map((v) => {
+            const isOwnerVid = !v.author || v.author.id === 'user-1794726360816' || v.author.id === 'me' || v.author.username?.toLowerCase() === 'spot play' || v.author.name?.toLowerCase() === 'spot play' || v.author.username?.toLowerCase() === 'leonardo' || v.author.name?.toLowerCase() === 'leonardo';
+            const isTargetFollowed = Boolean(
+              v.author && (
+                currentFollowed.has(v.author.id) ||
+                (v.author.username && currentFollowed.has(v.author.username)) ||
+                (isOwnerVid && (
+                  currentFollowed.has('user-1794726360816') ||
+                  currentFollowed.has('spot play') ||
+                  currentFollowed.has('spotplay') ||
+                  currentFollowed.has('leonardo') ||
+                  currentFollowed.has('me')
+                ))
+              )
+            );
+            if (v.author && v.author.isFollowing !== isTargetFollowed) {
+              return { ...v, author: { ...v.author, isFollowing: isTargetFollowed } };
+            }
+            return v;
+          })
+        );
+      }
+
+      setCurrentUser((prev) => {
+        if (!prev || prev.id === 'guest') return prev;
+        const currentFollowing = typeof prev.followingCount === 'number' ? prev.followingCount : 0;
+        if (currentFollowing === followingCount) return prev;
+        const updated = { ...prev, followingCount };
+        savePersistedUser(updated);
+        return updated;
+      });
+    });
+
+    return () => {
+      if (typeof unsubFollowers === 'function') unsubFollowers();
+      if (typeof unsubFollowing === 'function') unsubFollowing();
+    };
+  }, [currentUser?.id, currentUser?.username]);
+
   // Sincronizar videos eliminados en Firestore para que se reflejen en todos los celulares
   useEffect(() => {
     const unsubDeleted = subscribeDeletedVideoIds((cloudDeletedSet) => {
@@ -681,7 +775,15 @@ export default function App() {
             const isAccidentalCreator = v.author?.username === 'creador_5598' || (v.author?.username && v.author.username.startsWith('creador_'));
             const isOwnerVideo = !v.author || v.author.id === 'user-1794726360816' || v.author.id === 'me' || v.author.username?.toLowerCase() === 'spot play' || v.author.name?.toLowerCase() === 'spot play' || v.author.username?.toLowerCase() === 'leonardo' || v.author.name?.toLowerCase() === 'leonardo' || isAccidentalCreator;
             const isFollowing = Boolean(
-              !isOwnerVideo && v.author && (followedCreators.has(v.author.id) || (v.author.username && followedCreators.has(v.author.username)))
+              followedCreators.has(v.author?.id) ||
+              (v.author?.username && followedCreators.has(v.author.username)) ||
+              (isOwnerVideo && (
+                followedCreators.has('user-1794726360816') ||
+                followedCreators.has('spot play') ||
+                followedCreators.has('spotplay') ||
+                followedCreators.has('leonardo') ||
+                followedCreators.has('me')
+              ))
             );
             const author = isOwnerVideo
               ? {
@@ -691,7 +793,7 @@ export default function App() {
                   username: CURRENT_USER.username,
                   avatar: CURRENT_USER.avatar,
                   isVerified: true,
-                  isFollowing: false,
+                  isFollowing: isFollowing,
                 }
               : {
                   ...v.author,
@@ -1179,21 +1281,47 @@ export default function App() {
 
   // 👤 Handle Follow Toggle Profesional (Sincronizado, Persistido con Toast estilo TikTok)
   const handleToggleFollow = (authorId, authorUsername) => {
-    if (!authorId || authorId === 'me' || authorId === currentUser.id || authorUsername === currentUser.username) {
-      return;
-    }
+    const isOwnerTarget =
+      authorId === 'user-1794726360816' ||
+      authorId === 'me' ||
+      authorUsername?.toLowerCase() === 'spot play' ||
+      authorUsername?.toLowerCase() === 'spotplay' ||
+      authorUsername?.toLowerCase() === 'leonardo';
 
-    const targetVideo = videos.find((v) => v.author?.id === authorId || (authorUsername && v.author?.username === authorUsername));
+    const isCurrentUserLeonardo = Boolean(
+      currentUser && (
+        currentUser.id === 'user-1794726360816' ||
+        currentUser.username?.toLowerCase() === 'spot play' ||
+        currentUser.username?.toLowerCase() === 'leonardo' ||
+        currentUser.email === 'leonardoescarlata6@gmail.com'
+      )
+    );
+
+    // No te puedes seguir a ti mismo
+    if (isCurrentUserLeonardo && isOwnerTarget) return;
+    if (currentUser.id !== 'guest' && (authorId === currentUser.id || (authorUsername && authorUsername?.toLowerCase() === currentUser.username?.toLowerCase()))) return;
+
+    const targetVideo = videos.find((v) =>
+      (authorId && v.author?.id === authorId) ||
+      (authorUsername && v.author?.username?.toLowerCase() === authorUsername.toLowerCase()) ||
+      (isOwnerTarget && (!v.author || v.author.id === 'user-1794726360816' || v.author.id === 'me' || v.author.username?.toLowerCase() === 'spot play' || v.author.username?.toLowerCase() === 'leonardo'))
+    );
     const currentlyFollowing = targetVideo
       ? Boolean(targetVideo.author?.isFollowing)
       : Boolean(activeCreatorProfile && (activeCreatorProfile.id === authorId || activeCreatorProfile.username === authorUsername) && activeCreatorProfile.isFollowing);
     const nextFollowingState = !currentlyFollowing;
-    const targetHandle = authorUsername || targetVideo?.author?.username || activeCreatorProfile?.username || 'creador';
+    const targetHandle = isOwnerTarget ? 'spot play' : (authorUsername || targetVideo?.author?.username || activeCreatorProfile?.username || 'creador');
 
     // 1. Actualizar videos en memoria y almacenamiento
     setVideos((prev) => {
       const updated = prev.map((v) => {
-        if (v.author?.id === authorId || (authorUsername && v.author?.username === authorUsername)) {
+        const isThisOwnerVideo = !v.author || v.author.id === 'user-1794726360816' || v.author.id === 'me' || v.author.username?.toLowerCase() === 'spot play' || v.author.name?.toLowerCase() === 'spot play' || v.author.username?.toLowerCase() === 'leonardo' || v.author.name?.toLowerCase() === 'leonardo';
+        const matches =
+          (authorId && v.author?.id === authorId) ||
+          (authorUsername && v.author?.username?.toLowerCase() === authorUsername.toLowerCase()) ||
+          (isOwnerTarget && isThisOwnerVideo);
+
+        if (matches) {
           const currentFollowers = typeof v.author?.followersCount === 'number' ? v.author.followersCount : 0;
           const nextFollowers = nextFollowingState ? currentFollowers + 1 : Math.max(0, currentFollowers - 1);
           return {
@@ -1218,19 +1346,41 @@ export default function App() {
       if (nextFollowingState) {
         if (authorId) followedSet.add(authorId);
         if (authorUsername) followedSet.add(authorUsername);
+        if (isOwnerTarget) {
+          followedSet.add('user-1794726360816');
+          followedSet.add('spot play');
+          followedSet.add('spotplay');
+          followedSet.add('leonardo');
+          followedSet.add('me');
+        }
       } else {
         if (authorId) followedSet.delete(authorId);
         if (authorUsername) followedSet.delete(authorUsername);
+        if (isOwnerTarget) {
+          followedSet.delete('user-1794726360816');
+          followedSet.delete('spot play');
+          followedSet.delete('spotplay');
+          followedSet.delete('leonardo');
+          followedSet.delete('me');
+        }
       }
       const updatedArray = Array.from(followedSet);
       savePersistedFollows(updatedArray);
       localStorage.setItem('spotplay_followed_creator_ids_v1', JSON.stringify(updatedArray));
     } catch {}
 
+    // Sincronizar en la nube en Firestore (Global)
+    toggleFirestoreFollow({
+      follower: currentUser,
+      targetAuthorId: isOwnerTarget ? 'user-1794726360816' : authorId,
+      targetAuthorUsername: isOwnerTarget ? 'spot play' : authorUsername,
+      shouldFollow: nextFollowingState,
+    });
+
     // 3. Actualizar perfil de creador si está abierto
-    if (activeCreatorProfile && (activeCreatorProfile.id === authorId || activeCreatorProfile.username === authorUsername)) {
+    if (activeCreatorProfile && (activeCreatorProfile.id === authorId || activeCreatorProfile.username === authorUsername || (isOwnerTarget && (activeCreatorProfile.id === 'user-1794726360816' || activeCreatorProfile.username?.toLowerCase() === 'spot play')))) {
       setActiveCreatorProfile((prev) => {
-        const curFollowers = typeof prev.followersCount === 'number' ? prev.followersCount : 0;
+        const curFollowers = typeof prev.followersCount === 'number' ? prev.followersCount : (parseInt(prev.followersCount, 10) || 0);
         const nextFollowers = nextFollowingState ? curFollowers + 1 : Math.max(0, curFollowers - 1);
         return {
           ...prev,
@@ -1242,7 +1392,7 @@ export default function App() {
 
     // 4. Actualizar contador del usuario autenticado
     setCurrentUser((prev) => {
-      const baseCount = typeof prev.followingCount === 'number' ? prev.followingCount : 0;
+      const baseCount = typeof prev.followingCount === 'number' ? prev.followingCount : (parseInt(prev.followingCount, 10) || 0);
       const updatedCount = nextFollowingState ? baseCount + 1 : Math.max(0, baseCount - 1);
       const updated = {
         ...prev,

@@ -405,7 +405,9 @@ export default function ProfileView({
         <div className="w-[1px] h-6 bg-white/10" />
         <div>
           <p className="text-base font-bold text-white leading-tight">
-            {typeof currentUser.followersCount === 'number' ? currentUser.followersCount : 0}
+            {typeof currentUser.followersCount === 'number'
+              ? currentUser.followersCount
+              : (parseInt(currentUser.followersCount, 10) || 0)}
           </p>
           <p className="text-[11px] text-zinc-400">Seguidores</p>
         </div>

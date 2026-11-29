@@ -151,7 +151,7 @@ export default function CreatorProfileView({
   // Base de seguidores y seguidos calculada en vivo en Modo Real
   const followersCount = typeof creator.followersCount === 'number'
     ? creator.followersCount
-    : (creator.isFollowing ? 1 : 0);
+    : (parseInt(creator.followersCount, 10) || (creator.isFollowing ? 1 : 0));
   const followingCount = typeof creator.followingCount === 'number' ? creator.followingCount : 0;
 
   return (

@@ -99,7 +99,7 @@ function VideoCard({
     : authorObj;
 
   const isAuthorFollowing = Boolean(
-    authorObj.isFollowing || effectiveAuthorObj.isFollowing
+    video.author?.isFollowing || authorObj.isFollowing || effectiveAuthorObj.isFollowing
   );
   const musicObj = video.music || { title: 'Sonido Original - Spot Play', author: 'Spot Play' };
   const videoRef = useRef(null);
