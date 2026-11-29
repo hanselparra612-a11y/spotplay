@@ -16,25 +16,11 @@ export default function ShareModal({ isOpen, onClose, video, onShareSuccess, onO
     ? window.location.origin
     : 'https://spotplay-lime.vercel.app';
 
-  // Obtener miniatura absoluta para WhatsApp y redes
-  let thumbUrl = video.thumbnail || video.cover || '';
-  if (thumbUrl && !thumbUrl.startsWith('http')) {
-    thumbUrl = `${origin}${thumbUrl.startsWith('/') ? '' : '/'}${thumbUrl}`;
-  }
-  if (!thumbUrl) {
-    thumbUrl = `${origin}/spotplay-vitrina-banner.jpg`;
-  }
-
   const authorName = video.author?.username || video.author?.name || 'Creador';
   const videoDesc = video.description || 'Mira este video en Spot Play';
 
-  // Parámetros Open Graph enriquecidos para vista previa con miniatura en WhatsApp
-  const shareParams = new URLSearchParams();
-  shareParams.set('t', thumbUrl);
-  shareParams.set('a', authorName);
-  shareParams.set('d', videoDesc.slice(0, 90));
-
-  const shareUrl = `${origin}/v/${encodeURIComponent(video.id)}?${shareParams.toString()}`;
+  // Enlace limpio y profesional sin parámetros largos que ensucien el chat
+  const shareUrl = `${origin}/v/${encodeURIComponent(video.id)}`;
   const shareTitle = `🎬 Mira este video de @${authorName} en Spot Play`;
   const shareText = `🔥 ¡Mira este video en Spot Play!: "${videoDesc.slice(0, 80)}" 👇\n${shareUrl}`;
 

@@ -70,28 +70,9 @@ export function buildProductOrderMessage(product, video) {
 
   const videoId = video?.id || '';
 
-  // Construir miniatura absoluta para WhatsApp y Telegram (Prioridad: imagen de producto, luego miniatura de video)
-  let thumbUrl = product?.image || product?.thumbnail || video?.thumbnail || video?.cover || '';
-  if (thumbUrl && !thumbUrl.startsWith('http')) {
-    thumbUrl = `${origin}${thumbUrl.startsWith('/') ? '' : '/'}${thumbUrl}`;
-  }
-  if (!thumbUrl) {
-    thumbUrl = `${origin}/spotplay-vitrina-banner.jpg`;
-  }
-
-  const authorName = video?.author?.username || video?.author?.name || 'Creador';
-  const videoDesc = video?.description || `Oferta de ${prodName} en Spot Play`;
-
-  // Parámetros Open Graph enriquecidos para vista previa con miniatura del producto/video en WhatsApp y Telegram
-  const orderParams = new URLSearchParams();
-  orderParams.set('t', thumbUrl);
-  orderParams.set('p', prodName);
-  if (priceText) orderParams.set('pr', priceText);
-  orderParams.set('a', authorName);
-  orderParams.set('d', videoDesc.slice(0, 90));
-
+  // Enlace limpio y profesional sin parámetros monstruosos que ensucien WhatsApp
   const videoLink = videoId
-    ? `${origin}/v/${encodeURIComponent(videoId)}?${orderParams.toString()}`
+    ? `${origin}/v/${encodeURIComponent(videoId)}`
     : origin;
 
   return `¡Hola! Me interesa pedir *${prodName}*${priceDetail} que vi en tu video de Spot Play.\n\n🛍️ *Producto:* ${prodName}${priceText ? '\n💰 *Precio:* ' + priceText : ''}\n🎬 *Ver video de la oferta:*\n${videoLink}`;
