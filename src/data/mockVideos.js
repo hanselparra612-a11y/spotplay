@@ -289,7 +289,7 @@ export const INITIAL_VIDEOS = [
     "cover": "/uploads/thumbnails/uploaded-1795566187773.jpg",
     "isUserUploaded": true,
     "stats": {
-      "likes": 1,
+      "likes": 0,
       "comments": 0,
       "bookmarks": 0,
       "shares": 0,
@@ -331,7 +331,7 @@ export const INITIAL_VIDEOS = [
     "cover": "/uploads/thumbnails/uploaded-1795566076564.jpg",
     "isUserUploaded": true,
     "stats": {
-      "likes": 1,
+      "likes": 0,
       "comments": 0,
       "bookmarks": 0,
       "shares": 0,
@@ -372,7 +372,7 @@ export const INITIAL_VIDEOS = [
     "cover": "/uploads/thumbnails/uploaded-1795219120957.jpg",
     "isUserUploaded": true,
     "stats": {
-      "likes": 1,
+      "likes": 0,
       "comments": 0,
       "bookmarks": 0,
       "shares": 0,

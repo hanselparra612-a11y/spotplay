@@ -134,8 +134,6 @@ export default function CreatorProfileView({
       creator.id === 'user-1794726360816' ||
       creator.username?.toLowerCase() === 'leonardo' ||
       creator.username?.toLowerCase() === 'spot play' ||
-      creator.username === 'nuevo_creador' ||
-      creator.username === 'creador_5598' ||
       creator.name?.toLowerCase().includes('leonardo') ||
       creator.name?.toLowerCase().includes('spot play')
     ))

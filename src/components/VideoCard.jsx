@@ -64,27 +64,26 @@ function VideoCard({
     authorObj.username?.toLowerCase() === 'leonardo' ||
     authorObj.username?.toLowerCase() === 'spot play' ||
     authorObj.username?.toLowerCase() === 'spotplay' ||
-    authorObj.username === 'creador_5598' ||
-    (video.userId === 'user-1794726360816') ||
+    video.userId === 'user-1794726360816' ||
     (isViewerOwner && (authorObj.id === currentUser?.id || authorObj.username === currentUser?.username))
   );
   const isOwnVideo = Boolean(
     isOwnerVideo
       ? isViewerOwner
-      : (currentUser && currentUser.id !== 'guest' && (
-          authorObj.id === currentUser.id ||
-          authorObj.id === currentUserId ||
-          (currentUser.username && authorObj.username?.toLowerCase() === currentUser.username.toLowerCase())
+      : (currentUser && currentUser.id && currentUser.id !== 'guest' && !isOwnerVideo && (
+          (authorObj.id && authorObj.id === currentUser.id) ||
+          (authorObj.id && currentUserId && authorObj.id === currentUserId) ||
+          (currentUser.username && authorObj.username && authorObj.username.toLowerCase() === currentUser.username.toLowerCase())
         ))
   );
   const rawAvatar = isOwnerVideo
-    ? (isViewerOwner ? (currentUser?.avatar || CURRENT_USER?.avatar || '/icon-512.png') : (CURRENT_USER?.avatar || '/icon-512.png'))
+    ? (isViewerOwner ? (currentUser?.avatar || CURRENT_USER?.avatar || '/icon-512.png') : (authorObj.avatar || CURRENT_USER?.avatar || '/icon-512.png'))
     : ((isOwnVideo && currentUser?.avatar)
         ? currentUser.avatar
         : (authorObj.avatar || 'https://images.unsplash.com/photo-1535713875002-d1d0cf377fde?w=100&auto=format&fit=crop&q=80'));
   const authorAvatar = resolveMediaUrl(rawAvatar);
   const authorUsername = isOwnerVideo
-    ? (isViewerOwner ? (currentUser?.username || 'spot play') : (CURRENT_USER?.username || 'spot play'))
+    ? (isViewerOwner ? (currentUser?.username || 'spot play') : (authorObj.username || CURRENT_USER?.username || 'spot play'))
     : (isOwnVideo ? (currentUser?.username || 'tú') : (authorObj.username || 'creador'));
 
   const effectiveAuthorObj = isOwnerVideo

@@ -57,8 +57,8 @@ export async function registerWithFirebase({ email, password, name, username }) 
     avatar: avatarUrl,
     bio: 'Nuevo creador en Spot Play ✨🎥',
     followingCount: 0,
-    followersCount: '0',
-    likesCount: '0',
+    followersCount: 0,
+    likesCount: 0,
     wallet: {
       balanceCOP: 0,
       coins: 5, // 🎁 5 SpotCoins de bienvenida
@@ -111,8 +111,8 @@ export async function loginWithFirebase({ email, password }) {
         email: user.email,
         avatar: user.photoURL || 'https://images.unsplash.com/photo-1535713875002-d1d0cf377fde?w=200&auto=format&fit=crop&q=80',
         followingCount: 0,
-        followersCount: '0',
-        likesCount: '0',
+        followersCount: 0,
+        likesCount: 0,
         wallet: { balanceCOP: 0, coins: 5, giftEarningsCOP: 0 },
       };
     } catch (firebaseErr) {
@@ -167,8 +167,8 @@ export async function loginWithGoogle() {
       avatar: user.photoURL || `https://images.unsplash.com/photo-1534528741775-53994a69daeb?w=200&auto=format&fit=crop&q=80`,
       bio: 'Creador en Spot Play 🚀',
       followingCount: 0,
-      followersCount: '0',
-      likesCount: '0',
+      followersCount: 0,
+      likesCount: 0,
       wallet: { balanceCOP: 0, coins: 5, giftEarningsCOP: 0 },
       isGoogleAuth: true,
     };
@@ -211,8 +211,8 @@ export async function loginWithGoogle() {
     avatar: selectedAvatar,
     bio: 'Nuevo creador en Spot Play ✨🎥',
     followingCount: 0,
-    followersCount: '0',
-    likesCount: '0',
+    followersCount: 0,
+    likesCount: 0,
     wallet: {
       balanceCOP: 0,
       coins: 5, // 🎁 5 SpotCoins de bienvenida

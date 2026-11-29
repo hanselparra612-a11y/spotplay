@@ -346,9 +346,6 @@ export default function App() {
             v.author.username?.toLowerCase() === 'leonardo' ||
             v.author.username?.toLowerCase() === 'spot play' ||
             v.author.username?.toLowerCase() === 'spotplay' ||
-            v.author.username === 'nuevo_creador' ||
-            v.author.username === 'creador_5598' ||
-            v.author.name === 'Mi Perfil Creador' ||
             v.author.name === 'Leonardo parra' ||
             v.author.name?.toLowerCase().includes('spot play');
 
@@ -429,9 +426,9 @@ export default function App() {
                     ...v,
                     author: {
                       id: 'user-1794726360816',
-                      name: 'Leonardo',
-                      username: 'Leonardo',
-                      avatar: (currentUser?.avatar && currentUser.avatar.startsWith('data:image')) ? currentUser.avatar : (v.author?.avatar || '/default-avatar.png'),
+                      name: 'Spot play',
+                      username: 'spot play',
+                      avatar: (currentUser?.avatar && currentUser.avatar.startsWith('data:image')) ? currentUser.avatar : (v.author?.avatar || CURRENT_USER?.avatar || '/icon-512.png'),
                       isVerified: true,
                       followersCount: 0,
                       followingCount: 0,
@@ -470,7 +467,7 @@ export default function App() {
                 const rawLikes = typeof v.stats?.likes === 'number' ? v.stats.likes : 0;
                 const rawViews = typeof v.stats?.views === 'number' ? v.stats.views : 0;
                 const finalViews = Math.max(rawViews, userViews[v.id] || 0);
-                const isOwnerVid = !v.author || v.author.id === 'user-1794726360816' || v.author.id === 'me' || v.author.username?.toLowerCase() === 'spot play' || v.author.name?.toLowerCase() === 'spot play' || v.author.username?.toLowerCase() === 'leonardo' || v.author.name?.toLowerCase() === 'leonardo' || (v.author?.username && v.author.username.startsWith('creador_'));
+                const isOwnerVid = !v.author || v.author.id === 'user-1794726360816' || v.author.id === 'me' || v.author.username?.toLowerCase() === 'spot play' || v.author.name?.toLowerCase() === 'spot play' || v.author.username?.toLowerCase() === 'leonardo' || v.author.name?.toLowerCase() === 'leonardo';
                 const isFollowing = Boolean(
                   v.author && (
                     followedCreators.has(v.author.id) ||
@@ -586,7 +583,7 @@ export default function App() {
             .map((v) => {
               const isLiked = userLikes.has(v.id);
               const rawLikes = typeof v.stats?.likes === 'number' ? v.stats.likes : 0;
-              const isOwnerVid = !v.author || v.author.id === 'user-1794726360816' || v.author.id === 'me' || v.author.username?.toLowerCase() === 'spot play' || v.author.name?.toLowerCase() === 'spot play' || v.author.username?.toLowerCase() === 'leonardo' || v.author.name?.toLowerCase() === 'leonardo' || (v.author?.username && v.author.username.startsWith('creador_'));
+              const isOwnerVid = !v.author || v.author.id === 'user-1794726360816' || v.author.id === 'me' || v.author.username?.toLowerCase() === 'spot play' || v.author.name?.toLowerCase() === 'spot play' || v.author.username?.toLowerCase() === 'leonardo' || v.author.name?.toLowerCase() === 'leonardo';
               const isFollowing = Boolean(
                 v.author && (
                   followedCreators.has(v.author.id) ||
@@ -696,35 +693,32 @@ export default function App() {
     });
 
     const unsubFollowing = subscribeUserFollowing(currentUser.id, currentUser.username, (followingCount, followedTargetKeys) => {
-      if (followedTargetKeys && followedTargetKeys.length > 0) {
-        const currentFollowed = new Set(loadPersistedFollows());
-        followedTargetKeys.forEach((k) => currentFollowed.add(k));
-        const updatedArray = Array.from(currentFollowed);
-        savePersistedFollows(updatedArray);
+      const currentFollowed = new Set(followedTargetKeys || []);
+      const updatedArray = Array.from(currentFollowed);
+      savePersistedFollows(updatedArray);
 
-        setVideos((prevVids) =>
-          prevVids.map((v) => {
-            const isOwnerVid = !v.author || v.author.id === 'user-1794726360816' || v.author.id === 'me' || v.author.username?.toLowerCase() === 'spot play' || v.author.name?.toLowerCase() === 'spot play' || v.author.username?.toLowerCase() === 'leonardo' || v.author.name?.toLowerCase() === 'leonardo';
-            const isTargetFollowed = Boolean(
-              v.author && (
-                currentFollowed.has(v.author.id) ||
-                (v.author.username && currentFollowed.has(v.author.username)) ||
-                (isOwnerVid && (
-                  currentFollowed.has('user-1794726360816') ||
-                  currentFollowed.has('spot play') ||
-                  currentFollowed.has('spotplay') ||
-                  currentFollowed.has('leonardo') ||
-                  currentFollowed.has('me')
-                ))
-              )
-            );
-            if (v.author && v.author.isFollowing !== isTargetFollowed) {
-              return { ...v, author: { ...v.author, isFollowing: isTargetFollowed } };
-            }
-            return v;
-          })
-        );
-      }
+      setVideos((prevVids) =>
+        prevVids.map((v) => {
+          const isOwnerVid = !v.author || v.author.id === 'user-1794726360816' || v.author.id === 'me' || v.author.username?.toLowerCase() === 'spot play' || v.author.name?.toLowerCase() === 'spot play' || v.author.username?.toLowerCase() === 'leonardo' || v.author.name?.toLowerCase() === 'leonardo';
+          const isTargetFollowed = Boolean(
+            v.author && (
+              currentFollowed.has(v.author.id) ||
+              (v.author.username && currentFollowed.has(v.author.username)) ||
+              (isOwnerVid && (
+                currentFollowed.has('user-1794726360816') ||
+                currentFollowed.has('spot play') ||
+                currentFollowed.has('spotplay') ||
+                currentFollowed.has('leonardo') ||
+                currentFollowed.has('me')
+              ))
+            )
+          );
+          if (v.author && v.author.isFollowing !== isTargetFollowed) {
+            return { ...v, author: { ...v.author, isFollowing: isTargetFollowed } };
+          }
+          return v;
+        })
+      );
 
       setCurrentUser((prev) => {
         if (!prev || prev.id === 'guest') return prev;
@@ -792,8 +786,7 @@ export default function App() {
           .map((v) => {
             const isLiked = userLikes.has(v.id);
             const rawLikes = typeof v.stats?.likes === 'number' ? v.stats.likes : 0;
-            const isAccidentalCreator = v.author?.username === 'creador_5598' || (v.author?.username && v.author.username.startsWith('creador_'));
-            const isOwnerVideo = !v.author || v.author.id === 'user-1794726360816' || v.author.id === 'me' || v.author.username?.toLowerCase() === 'spot play' || v.author.name?.toLowerCase() === 'spot play' || v.author.username?.toLowerCase() === 'leonardo' || v.author.name?.toLowerCase() === 'leonardo' || isAccidentalCreator;
+            const isOwnerVideo = !v.author || v.author.id === 'user-1794726360816' || v.author.id === 'me' || v.author.username?.toLowerCase() === 'spot play' || v.author.name?.toLowerCase() === 'spot play' || v.author.username?.toLowerCase() === 'leonardo' || v.author.name?.toLowerCase() === 'leonardo';
             const isFollowing = Boolean(
               followedCreators.has(v.author?.id) ||
               (v.author?.username && followedCreators.has(v.author.username)) ||
@@ -1235,8 +1228,6 @@ export default function App() {
         author.id === 'user-1794726360816' ||
         author.username?.toLowerCase() === 'leonardo' ||
         author.username?.toLowerCase() === 'spot play' ||
-        author.username === 'nuevo_creador' ||
-        author.username === 'creador_5598' ||
         author.name?.toLowerCase().includes('leonardo') ||
         author.name?.toLowerCase().includes('spot play')
       ))
@@ -2073,8 +2064,8 @@ export default function App() {
         avatar: 'https://images.unsplash.com/photo-1535713875002-d1d0cf377fde?w=200&auto=format&fit=crop&q=80',
         bio: 'Modo invitado. ¡Inicia sesión para subir videos y ganar dinero!',
         followingCount: 0,
-        followersCount: '0',
-        likesCount: '0',
+        followersCount: 0,
+        likesCount: 0,
         wallet: {
           balanceCOP: 0,
           coins: 0,
@@ -2120,8 +2111,8 @@ export default function App() {
         avatar: 'https://images.unsplash.com/photo-1535713875002-d1d0cf377fde?w=200&auto=format&fit=crop&q=80',
         bio: 'Modo invitado. ¡Inicia sesión para subir videos y ganar dinero!',
         followingCount: 0,
-        followersCount: '0',
-        likesCount: '0',
+        followersCount: 0,
+        likesCount: 0,
         wallet: {
           balanceCOP: 0,
           coins: 0,
@@ -2426,7 +2417,7 @@ export default function App() {
               if (currentUser.username && v.author?.username?.toLowerCase() === currentUser.username.toLowerCase()) return true;
               const isCurrentUserOwner = currentUser.id === 'user-1794726360816' || currentUser.email === 'leonardoescarlata6@gmail.com' || currentUser.username?.toLowerCase() === 'leonardo' || currentUser.username?.toLowerCase() === 'spot play';
               if (isCurrentUserOwner) {
-                return v.author?.id === 'me' || v.author?.id === 'user-1794726360816' || v.author?.name?.toLowerCase().includes('leonardo') || v.author?.username?.toLowerCase().includes('leonardo') || v.author?.name?.toLowerCase().includes('spot play') || v.author?.username?.toLowerCase().includes('spot play') || v.author?.username?.startsWith('creador_');
+                return v.author?.id === 'me' || v.author?.id === 'user-1794726360816' || v.author?.name?.toLowerCase().includes('leonardo') || v.author?.username?.toLowerCase().includes('leonardo') || v.author?.name?.toLowerCase().includes('spot play') || v.author?.username?.toLowerCase().includes('spot play');
               }
               return false;
             })}
@@ -2453,7 +2444,7 @@ export default function App() {
             onLockMasterAdmin={handleLockMasterAdmin}
             initialTab={profileInitialTab}
             onExploreVideos={() => setCurrentTab('feed')}
-            followedCreatorsList={uniqueCreators.filter((c) => c.isFollowing)}
+            followedCreatorsList={uniqueCreators.filter((c) => c.isFollowing && c.id !== currentUser.id && c.id !== 'me' && (!currentUser.username || c.username?.toLowerCase() !== currentUser.username?.toLowerCase()))}
             allCreatorsList={uniqueCreators.filter((c) => c.id !== 'me' && c.id !== currentUser.id && c.id !== 'user-1794726360816' && !c.name?.toLowerCase().includes('leonardo'))}
             onToggleFollow={handleToggleFollow}
             onOpenCreatorProfile={handleOpenCreatorOrMyProfile}
