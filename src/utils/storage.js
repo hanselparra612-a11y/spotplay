@@ -476,12 +476,17 @@ export function loadPersistedUser() {
 
     const cleanId = (!parsed.id || parsed.id === 'me') ? OWNER_USER_ID : parsed.id;
     const isLeonardo = isOwnerId && (isOwnerDevice || hasOwnerDeletedVideos);
-    const cleanName = (!parsed.name || parsed.name === 'Mi Perfil Creador' || parsed.name === 'nuevo_creador')
+    const cleanName = (!parsed.name || parsed.name === 'Mi Perfil Creador' || parsed.name === 'nuevo_creador' || parsed.name === 'Leonardo')
       ? (isLeonardo ? CURRENT_USER.name : 'Usuario')
       : parsed.name;
-    const cleanUsername = (!parsed.username || parsed.username === 'nuevo_creador' || parsed.username === 'mi_spotplay')
+    const cleanUsername = (!parsed.username || parsed.username === 'nuevo_creador' || parsed.username === 'mi_spotplay' || parsed.username?.toLowerCase() === 'leonardo')
       ? (isLeonardo ? CURRENT_USER.username : 'usuario')
       : parsed.username;
+
+    const isOldPersonalAvatar = typeof parsed.avatar === 'string' && parsed.avatar.startsWith('data:image/jpeg;base64,/9j/4QC4RXhpZgAATU0AKgAAAAg');
+    const finalAvatar = (isLeonardo && (isOldPersonalAvatar || !isRealAvatar))
+      ? CURRENT_USER.avatar
+      : (isRealAvatar ? parsed.avatar : (isLeonardo ? CURRENT_USER.avatar : GUEST_USER.avatar));
 
     return {
       ...(isLeonardo ? CURRENT_USER : GUEST_USER),
@@ -493,7 +498,7 @@ export function loadPersistedUser() {
       followingCount: cleanFollowing,
       baseLikesCount: 0,
       likesCount: cleanLikes,
-      avatar: isRealAvatar ? parsed.avatar : (isLeonardo ? CURRENT_USER.avatar : GUEST_USER.avatar),
+      avatar: finalAvatar,
       bio: typeof parsed.bio === 'string' ? parsed.bio.replace(/VideoSpot/gi, 'Spot Play').replace(/SpotPlay/gi, 'Spot Play') : (isLeonardo ? CURRENT_USER.bio : GUEST_USER.bio),
       coins: cleanCoins,
       wallet: cleanWallet,

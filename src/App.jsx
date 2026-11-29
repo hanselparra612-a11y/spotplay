@@ -671,11 +671,17 @@ export default function App() {
             const isLiked = userLikes.has(v.id);
             const rawLikes = typeof v.stats?.likes === 'number' ? v.stats.likes : 0;
             const isAccidentalCreator = v.author?.username === 'creador_5598' || (v.author?.username && v.author.username.startsWith('creador_'));
-            const isLeo = !v.author || v.author.id === 'user-1794726360816' || v.author.username === 'Spot play' || v.author.name === 'Spot play' || v.author.username === 'Leonardo' || v.author.name === 'Leonardo' || isAccidentalCreator;
-            const ownerAvatar = ownerProfileRef.current?.avatar || CURRENT_USER?.avatar;
-            const author = isAccidentalCreator
-              ? { ...CURRENT_USER, isVerified: true }
-              : (isLeo && ownerAvatar ? { ...v.author, avatar: ownerAvatar } : v.author);
+            const isOwnerVideo = !v.author || v.author.id === 'user-1794726360816' || v.author.id === 'me' || v.author.username?.toLowerCase() === 'spot play' || v.author.name?.toLowerCase() === 'spot play' || v.author.username?.toLowerCase() === 'leonardo' || v.author.name?.toLowerCase() === 'leonardo' || isAccidentalCreator;
+            const author = isOwnerVideo
+              ? {
+                  ...v.author,
+                  id: CURRENT_USER.id,
+                  name: CURRENT_USER.name,
+                  username: CURRENT_USER.username,
+                  avatar: CURRENT_USER.avatar,
+                  isVerified: true,
+                }
+              : v.author;
             return {
               ...v,
               author,
@@ -2219,9 +2225,9 @@ export default function App() {
               if (!currentUser || currentUser.id === 'guest') return false;
               if (v.author?.id === currentUser.id) return true;
               if (currentUser.username && v.author?.username?.toLowerCase() === currentUser.username.toLowerCase()) return true;
-              const isCurrentUserLeonardo = currentUser.id === 'user-1794726360816' || currentUser.email === 'leonardoescarlata6@gmail.com' || currentUser.username?.toLowerCase() === 'leonardo';
-              if (isCurrentUserLeonardo) {
-                return v.author?.id === 'me' || v.author?.id === 'user-1794726360816' || v.author?.name?.toLowerCase().includes('leonardo') || v.author?.username?.toLowerCase().includes('leonardo') || v.author?.username?.startsWith('creador_');
+              const isCurrentUserOwner = currentUser.id === 'user-1794726360816' || currentUser.email === 'leonardoescarlata6@gmail.com' || currentUser.username?.toLowerCase() === 'leonardo' || currentUser.username?.toLowerCase() === 'spot play';
+              if (isCurrentUserOwner) {
+                return v.author?.id === 'me' || v.author?.id === 'user-1794726360816' || v.author?.name?.toLowerCase().includes('leonardo') || v.author?.username?.toLowerCase().includes('leonardo') || v.author?.name?.toLowerCase().includes('spot play') || v.author?.username?.toLowerCase().includes('spot play') || v.author?.username?.startsWith('creador_');
               }
               return false;
             })}
