@@ -2,7 +2,7 @@
 import { INITIAL_VIDEOS, CURRENT_USER, SEED_CREATORS_MAP } from '../data/mockVideos.js';
 
 export const OWNER_USER_ID = 'user-1794726360816';
-export const OWNER_DEVICE_KEY = 'spotplay_is_owner_device_v1';
+export const OWNER_DEVICE_KEY = 'spotplay_owner_pin_authenticated_v13';
 
 export const GUEST_USER = {
   id: 'guest',
@@ -50,6 +50,23 @@ if (typeof window !== 'undefined' && localStorage.getItem(PURGE_KEY) !== 'done')
     }
     localStorage.setItem(PURGE_KEY, 'done');
   } catch (e) {}
+}
+
+// Purga definitiva v13: Resetear a Modo Invitado en todos los dispositivos que no hayan verificado con el PIN 1986
+const PURGE_V13_KEY = 'spotplay_purge_v13_reset_all_to_guest';
+if (typeof window !== 'undefined' && localStorage.getItem(PURGE_V13_KEY) !== 'done') {
+  try {
+    const isOwner = localStorage.getItem('spotplay_owner_pin_authenticated_v13') === 'true';
+    if (!isOwner) {
+      localStorage.removeItem('spotplay_is_owner_device_v1');
+      sessionStorage.removeItem('spotplay_admin_auth');
+      localStorage.setItem('spotplay_user_v2', JSON.stringify(GUEST_USER));
+      localStorage.removeItem('spotplay_videos_v4');
+    }
+    localStorage.setItem(PURGE_V13_KEY, 'done');
+  } catch (e) {
+    console.warn('Error en purga v13:', e);
+  }
 }
 
 // Purga definitiva v12: Limpieza total de sesión de invitados y caché local

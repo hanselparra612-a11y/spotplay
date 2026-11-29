@@ -51,7 +51,7 @@ export default function AuthModal({ isOpen, onClose, onAuthSuccess, initialRegis
     if (!pin) return;
     if (pin.trim() === '1986') {
       try {
-        localStorage.setItem('spotplay_is_owner_device_v1', 'true');
+        localStorage.setItem('spotplay_owner_pin_authenticated_v13', 'true');
         sessionStorage.setItem('spotplay_admin_auth', 'true');
         const ownerUser = {
           ...CURRENT_USER,

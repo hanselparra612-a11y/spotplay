@@ -344,48 +344,55 @@ export default function ProfileView({
         {currentUser.name}
       </h1>
 
-      {/* 🚀 BANNER INVITADO: REGISTRARSE / INICIAR SESIÓN */}
+      {/* 🚀 BANNER INVITADO DESTACADO: CREAR CUENTA / INICIAR SESIÓN */}
       {currentUser.id === 'guest' && (
-        <div
-          onClick={onOpenAuth}
-          className="w-full max-w-xs mb-3 p-3 rounded-2xl bg-gradient-to-r from-[#ffb800]/20 via-[#ff2d55]/20 to-purple-600/20 border border-[#ffb800]/50 flex items-center justify-between cursor-pointer active:scale-95 transition-all shadow-[0_0_20px_rgba(255,184,0,0.2)]"
-        >
-          <div className="flex items-center gap-2.5">
-            <div className="w-8 h-8 rounded-xl bg-[#ffb800] text-black flex items-center justify-center font-black text-sm">
-              ✨
+        <div className="w-full max-w-xs mb-4 space-y-2.5 animate-in fade-in zoom-in-95 duration-200">
+          <div
+            onClick={onOpenAuth}
+            className="w-full p-3.5 rounded-2xl bg-gradient-to-r from-[#ffb800] via-[#ffa000] to-[#ff8800] text-black flex items-center justify-between cursor-pointer active:scale-95 transition-all shadow-[0_0_30px_rgba(255,184,0,0.4)] hover:brightness-105"
+          >
+            <div className="flex items-center gap-2.5">
+              <div className="w-9 h-9 rounded-xl bg-black/20 flex items-center justify-center font-black text-base shrink-0">
+                ✨
+              </div>
+              <div className="text-left">
+                <p className="text-xs font-black uppercase tracking-wider text-black">Crear mi Cuenta Gratis</p>
+                <p className="text-[10px] text-black/80 font-semibold">Publica videos y crea tu propio perfil</p>
+              </div>
             </div>
-            <div className="text-left">
-              <p className="text-xs font-bold text-white">Crea tu Cuenta Gratis</p>
-              <p className="text-[10px] text-zinc-300">Recibe 50 SpotCoins de regalo</p>
-            </div>
+            <span className="text-xs font-black bg-black text-[#ffb800] px-3 py-1.5 rounded-xl shadow-sm">
+              Crear
+            </span>
           </div>
-          <span className="text-[11px] font-bold text-[#ffb800] bg-black/40 px-2.5 py-1 rounded-xl border border-[#ffb800]/30">
-            Iniciar
-          </span>
-        </div>
-      )}
 
-      {/* Acceso Rápido Propietario (PIN) para que Leonardo pueda autenticarse de inmediato */}
-      {currentUser.id === 'guest' && (
-        <button
-          onClick={() => {
-            const pin = prompt('👑 Ingresa tu PIN de Propietario (Leonardo):');
-            if (!pin) return;
-            if (pin.trim() === '1986') {
-              try {
-                localStorage.setItem('spotplay_is_owner_device_v1', 'true');
-                sessionStorage.setItem('spotplay_admin_auth', 'true');
-                window.location.reload();
-              } catch (e) {}
-            } else {
-              alert('❌ PIN incorrecto');
-            }
-          }}
-          className="text-[11px] text-amber-400/80 hover:text-amber-300 mb-3 flex items-center gap-1.5 active:scale-95 transition-transform"
-        >
-          <span>👑</span>
-          <span className="underline">Acceso Propietario (PIN)</span>
-        </button>
+          <div className="flex items-center justify-between gap-2">
+            <button
+              onClick={onOpenAuth}
+              className="flex-1 py-2.5 rounded-xl bg-white/10 hover:bg-white/15 text-white text-xs font-bold active:scale-95 transition-all border border-white/10 shadow-sm"
+            >
+              Iniciar Sesión
+            </button>
+            <button
+              onClick={() => {
+                const pin = prompt('👑 Ingresa el PIN Maestro de Propietario (Leonardo):');
+                if (!pin) return;
+                if (pin.trim() === '1986') {
+                  try {
+                    localStorage.setItem('spotplay_owner_pin_authenticated_v13', 'true');
+                    sessionStorage.setItem('spotplay_admin_auth', 'true');
+                    window.location.reload();
+                  } catch (e) {}
+                } else {
+                  alert('❌ PIN incorrecto');
+                }
+              }}
+              className="py-2.5 px-3.5 rounded-xl bg-amber-500/15 hover:bg-amber-500/25 text-amber-400 text-xs font-bold active:scale-95 transition-all border border-amber-400/30 flex items-center gap-1.5 shadow-sm"
+            >
+              <span>👑</span>
+              <span>Dueño (PIN)</span>
+            </button>
+          </div>
+        </div>
       )}
 
       {/* Stats (Following, Followers, Likes) */}
