@@ -386,19 +386,19 @@ export default function ProfileView({
             </button>
             <button
               onClick={() => {
-                const pin = prompt('👑 Ingresa el PIN Maestro de Propietario (Leonardo):');
-                if (!pin) return;
-                if (pin.trim() === '1986') {
-                  try {
-                    localStorage.setItem('spotplay_owner_pin_authenticated_v13', 'true');
-                    localStorage.setItem('spotplay_is_owner_device_v1', 'true');
-                    sessionStorage.setItem('spotplay_admin_auth', 'true');
-                    localStorage.setItem('spotplay_user_v2', JSON.stringify(CURRENT_USER));
-                    alert('👑 ¡Identidad de Dueño (Leonardo) activada con éxito!');
-                    window.location.reload();
-                  } catch (e) {}
+                if (onRequestMasterAccess) {
+                  onRequestMasterAccess();
                 } else {
-                  alert('❌ PIN incorrecto');
+                  const pin = prompt('👑 Ingresa el PIN Maestro de Propietario (Leonardo):');
+                  if (pin && pin.trim() === '1986') {
+                    try {
+                      localStorage.setItem('spotplay_owner_pin_authenticated_v13', 'true');
+                      localStorage.setItem('spotplay_is_owner_device_v1', 'true');
+                      sessionStorage.setItem('spotplay_admin_auth', 'true');
+                      localStorage.setItem('spotplay_user_v2', JSON.stringify(CURRENT_USER));
+                      window.location.reload();
+                    } catch (e) {}
+                  }
                 }
               }}
               className="py-2.5 px-3.5 rounded-xl bg-amber-500/15 hover:bg-amber-500/25 text-amber-400 text-xs font-bold active:scale-95 transition-all border border-amber-400/30 flex items-center gap-1.5 shadow-sm"

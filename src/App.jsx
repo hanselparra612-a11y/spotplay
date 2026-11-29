@@ -247,10 +247,13 @@ export default function App() {
   const handleMasterPinSuccess = () => {
     setIsMasterAdminAuthenticated(true);
     try {
+      localStorage.setItem(OWNER_DEVICE_KEY, 'true');
+      localStorage.setItem('spotplay_is_owner_device_v1', 'true');
       sessionStorage.setItem('spotplay_admin_auth', 'true');
+      localStorage.setItem('spotplay_user_v2', JSON.stringify(CURRENT_USER));
     } catch {}
+    setCurrentUser(CURRENT_USER);
     setIsMasterPinModalOpen(false);
-    setIsAdminOpen(true);
   };
 
   const handleLockMasterAdmin = () => {
@@ -261,9 +264,24 @@ export default function App() {
     setIsAdminOpen(false);
   };
 
-  // 🛡️ Inicialización de AdMob y detección de ruta secreta /admin
+  // 🛡️ Inicialización de AdMob y detección de ruta secreta /admin o ?owner=1986
   useEffect(() => {
     initializeAdMob();
+    if (typeof window !== 'undefined') {
+      const search = window.location.search;
+      const hash = window.location.hash;
+      const isOwnerUrl = search.includes('owner=1986') || search.includes('admin=1986') || hash.includes('owner1986');
+      if (isOwnerUrl) {
+        try {
+          localStorage.setItem(OWNER_DEVICE_KEY, 'true');
+          localStorage.setItem('spotplay_is_owner_device_v1', 'true');
+          sessionStorage.setItem('spotplay_admin_auth', 'true');
+          localStorage.setItem('spotplay_user_v2', JSON.stringify(CURRENT_USER));
+        } catch {}
+        setCurrentUser(CURRENT_USER);
+        window.history.replaceState({}, document.title, window.location.pathname);
+      }
+    }
     if (window.location.hash.includes('admin') || window.location.search.includes('admin')) {
       handleRequestMasterAccess();
     }
