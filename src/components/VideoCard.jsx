@@ -24,6 +24,7 @@ import { formatNumber, formatTime, formatCOP, normalizeWhatsAppNumber, normalize
 import { resolveMediaUrl } from '../utils/apiUrl';
 import { getVideoBlobFromIndexedDB } from '../utils/videoDB';
 import ReactionsTray from './ReactionsTray';
+import { CURRENT_USER } from '../data/mockVideos';
 
 function VideoCard({
   video,
@@ -49,16 +50,29 @@ function VideoCard({
   onOpenReport,
 }) {
   const authorObj = video.author || {};
-  const isOwnVideo = Boolean(
+  const isOwnerVideo = Boolean(
+    authorObj.id === 'user-1794726360816' ||
     authorObj.id === 'me' ||
+    authorObj.username?.toLowerCase() === 'leonardo' ||
+    authorObj.username?.toLowerCase() === 'spot play' ||
+    authorObj.username?.toLowerCase() === 'spotplay' ||
+    authorObj.username === 'creador_5598' ||
+    (currentUser && (currentUser.id === 'user-1794726360816' || currentUser.username?.toLowerCase() === 'spot play') && (authorObj.id === currentUser.id || authorObj.username === currentUser.username))
+  );
+  const isOwnVideo = Boolean(
+    isOwnerVideo ||
     authorObj.id === currentUserId ||
     (currentUser && (authorObj.id === currentUser.id || authorObj.username === currentUser.username))
   );
-  const rawAvatar = (isOwnVideo && currentUser?.avatar)
-    ? currentUser.avatar
-    : (authorObj.avatar || currentUser?.avatar || 'https://images.unsplash.com/photo-1535713875002-d1d0cf377fde?w=100&auto=format&fit=crop&q=80');
+  const rawAvatar = isOwnerVideo
+    ? (currentUser?.avatar || CURRENT_USER?.avatar || '/icon-512.png')
+    : ((isOwnVideo && currentUser?.avatar)
+        ? currentUser.avatar
+        : (authorObj.avatar || 'https://images.unsplash.com/photo-1535713875002-d1d0cf377fde?w=100&auto=format&fit=crop&q=80'));
   const authorAvatar = resolveMediaUrl(rawAvatar);
-  const authorUsername = authorObj.username || (isOwnVideo ? (currentUser?.username || 'tú') : 'creador');
+  const authorUsername = isOwnerVideo
+    ? (currentUser?.username || 'spot play')
+    : (isOwnVideo ? (currentUser?.username || 'tú') : (authorObj.username || 'creador'));
   const musicObj = video.music || { title: 'Sonido Original - Spot Play', author: 'Spot Play' };
   const videoRef = useRef(null);
   const [isPlaying, setIsPlaying] = useState(false);
