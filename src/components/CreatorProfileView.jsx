@@ -113,21 +113,31 @@ export default function CreatorProfileView({
 }) {
   if (!creator) return null;
 
-  const isCurrentUserLeonardo = currentUser?.id === 'user-1794726360816' || currentUser?.email === 'leonardoescarlata6@gmail.com' || currentUser?.username?.toLowerCase() === 'leonardo';
+  const isCurrentUserLeonardo = Boolean(
+    currentUser && (
+      currentUser.id === 'user-1794726360816' ||
+      currentUser.email === 'leonardoescarlata6@gmail.com' ||
+      currentUser.username?.toLowerCase() === 'leonardo' ||
+      currentUser.username?.toLowerCase() === 'spot play'
+    )
+  );
 
   const isOwn = Boolean(
     creator.isOwn ||
-    creator.id === currentUser?.id ||
-    (currentUser && (
-      creator.username?.toLowerCase() === currentUser.username?.toLowerCase() ||
-      creator.name?.toLowerCase() === currentUser.name?.toLowerCase()
+    (currentUser && currentUser.id !== 'guest' && (
+      creator.id === currentUser.id ||
+      (currentUser.username && creator.username?.toLowerCase() === currentUser.username?.toLowerCase()) ||
+      (currentUser.name && creator.name?.toLowerCase() === currentUser.name?.toLowerCase())
     )) ||
     (isCurrentUserLeonardo && (
       creator.id === 'me' ||
       creator.id === 'user-1794726360816' ||
       creator.username?.toLowerCase() === 'leonardo' ||
+      creator.username?.toLowerCase() === 'spot play' ||
       creator.username === 'nuevo_creador' ||
-      creator.name?.toLowerCase().includes('leonardo')
+      creator.username === 'creador_5598' ||
+      creator.name?.toLowerCase().includes('leonardo') ||
+      creator.name?.toLowerCase().includes('spot play')
     ))
   );
 

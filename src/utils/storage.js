@@ -343,9 +343,9 @@ export function loadPersistedVideos() {
       const rawViews = typeof v.stats?.views === 'number' ? v.stats.views : (typeof v.views === 'number' ? v.views : 0);
       const cleanViews = Math.max(rawViews, persistedViews);
 
-      // 🎯 MODO REAL ESTRICTO: Los likes dependen exclusivamente de las acciones reales del usuario
+      // 🎯 MODO REAL ESTRICTO: Los likes comunitarios reales del video
       const rawLikes = typeof v.stats?.likes === 'number' ? v.stats.likes : 0;
-      const cleanLikes = isLiked ? (rawLikes > 0 ? rawLikes : 1) : 0;
+      const cleanLikes = typeof rawLikes === 'number' ? (isLiked ? Math.max(1, rawLikes) : Math.max(0, rawLikes)) : (isLiked ? 1 : 0);
 
       const rawBookmarks = typeof v.stats?.bookmarks === 'number' ? v.stats.bookmarks : 0;
       const cleanBookmarks = rawBookmarks > 99 ? (isBookmarked ? 1 : 0) : rawBookmarks;
@@ -357,8 +357,20 @@ export function loadPersistedVideos() {
       const cleanGifts = rawGifts > 99 ? (hasUserGifted ? 1 : 0) : rawGifts;
 
       // Saneamiento de autor a Modo Real con persistencia de seguidos
+      const isOwnerVid = Boolean(
+        v.author?.id === 'user-1794726360816' ||
+        v.author?.id === 'me' ||
+        v.author?.username?.toLowerCase() === 'leonardo' ||
+        v.author?.username?.toLowerCase() === 'spot play' ||
+        v.author?.username?.toLowerCase() === 'spotplay' ||
+        v.author?.username === 'creador_5598'
+      );
       const isFollowing = Boolean(
-        v.author && (followedCreators.has(v.author.id) || (v.author.username && followedCreators.has(v.author.username)))
+        v.author && (
+          followedCreators.has(v.author.id) ||
+          (v.author.username && followedCreators.has(v.author.username)) ||
+          (isOwnerVid && (followedCreators.has('user-1794726360816') || followedCreators.has('spot play') || followedCreators.has('leonardo')))
+        )
       );
       const cleanAuthor = v.author
         ? {

@@ -50,6 +50,14 @@ function VideoCard({
   onOpenReport,
 }) {
   const authorObj = video.author || {};
+  const isViewerOwner = Boolean(
+    currentUser && (
+      currentUser.id === 'user-1794726360816' ||
+      currentUser.username?.toLowerCase() === 'spot play' ||
+      currentUser.username?.toLowerCase() === 'leonardo' ||
+      currentUser.email === 'leonardoescarlata6@gmail.com'
+    )
+  );
   const isOwnerVideo = Boolean(
     authorObj.id === 'user-1794726360816' ||
     authorObj.id === 'me' ||
@@ -57,22 +65,42 @@ function VideoCard({
     authorObj.username?.toLowerCase() === 'spot play' ||
     authorObj.username?.toLowerCase() === 'spotplay' ||
     authorObj.username === 'creador_5598' ||
-    (currentUser && (currentUser.id === 'user-1794726360816' || currentUser.username?.toLowerCase() === 'spot play') && (authorObj.id === currentUser.id || authorObj.username === currentUser.username))
+    (video.userId === 'user-1794726360816') ||
+    (isViewerOwner && (authorObj.id === currentUser?.id || authorObj.username === currentUser?.username))
   );
   const isOwnVideo = Boolean(
-    isOwnerVideo ||
-    authorObj.id === currentUserId ||
-    (currentUser && (authorObj.id === currentUser.id || authorObj.username === currentUser.username))
+    isOwnerVideo
+      ? isViewerOwner
+      : (currentUser && currentUser.id !== 'guest' && (
+          authorObj.id === currentUser.id ||
+          authorObj.id === currentUserId ||
+          (currentUser.username && authorObj.username?.toLowerCase() === currentUser.username.toLowerCase())
+        ))
   );
   const rawAvatar = isOwnerVideo
-    ? (currentUser?.avatar || CURRENT_USER?.avatar || '/icon-512.png')
+    ? (isViewerOwner ? (currentUser?.avatar || CURRENT_USER?.avatar || '/icon-512.png') : (CURRENT_USER?.avatar || '/icon-512.png'))
     : ((isOwnVideo && currentUser?.avatar)
         ? currentUser.avatar
         : (authorObj.avatar || 'https://images.unsplash.com/photo-1535713875002-d1d0cf377fde?w=100&auto=format&fit=crop&q=80'));
   const authorAvatar = resolveMediaUrl(rawAvatar);
   const authorUsername = isOwnerVideo
-    ? (currentUser?.username || 'spot play')
+    ? (isViewerOwner ? (currentUser?.username || 'spot play') : (CURRENT_USER?.username || 'spot play'))
     : (isOwnVideo ? (currentUser?.username || 'tú') : (authorObj.username || 'creador'));
+
+  const effectiveAuthorObj = isOwnerVideo
+    ? {
+        ...authorObj,
+        id: 'user-1794726360816',
+        name: isViewerOwner ? (currentUser?.name || CURRENT_USER?.name || 'Spot play') : (CURRENT_USER?.name || 'Spot play'),
+        username: authorUsername,
+        avatar: authorAvatar,
+        isVerified: true,
+      }
+    : authorObj;
+
+  const isAuthorFollowing = Boolean(
+    authorObj.isFollowing || effectiveAuthorObj.isFollowing
+  );
   const musicObj = video.music || { title: 'Sonido Original - Spot Play', author: 'Spot Play' };
   const videoRef = useRef(null);
   const [isPlaying, setIsPlaying] = useState(false);
@@ -536,14 +564,14 @@ function VideoCard({
               if (isOwnVideo) {
                 if (onOpenMyProfile) onOpenMyProfile();
               } else {
-                onOpenCreatorProfile(authorObj);
+                onOpenCreatorProfile(effectiveAuthorObj);
               }
             }}
             className="font-bold text-white text-sm drop-shadow-md cursor-pointer hover:underline"
           >
             @{authorUsername}
           </span>
-          {authorObj.isVerified && (
+          {(isOwnerVideo || authorObj.isVerified) && (
             <span className="w-3.5 h-3.5 rounded-full bg-cyan-400 text-black flex items-center justify-center text-[9px] font-black">
               ✓
             </span>
@@ -662,7 +690,7 @@ function VideoCard({
               if (isOwnVideo) {
                 if (onOpenMyProfile) onOpenMyProfile();
               } else {
-                onOpenCreatorProfile(authorObj);
+                onOpenCreatorProfile(effectiveAuthorObj);
               }
             }}
             src={authorAvatar}
@@ -679,16 +707,16 @@ function VideoCard({
             <button
               onClick={(e) => {
                 e.stopPropagation();
-                onToggleFollow(authorObj.id || 'creator', authorUsername);
+                onToggleFollow(isOwnerVideo ? 'user-1794726360816' : (authorObj.id || 'creator'), authorUsername);
               }}
               className={`absolute -bottom-1.5 left-1/2 -translate-x-1/2 w-5 h-5 rounded-full flex items-center justify-center transition-all duration-200 shadow-md active:scale-75 ${
-                authorObj.isFollowing
+                isAuthorFollowing
                   ? 'bg-emerald-500 hover:bg-emerald-600 text-black border border-black/40 scale-95'
                   : 'bg-gradient-to-tr from-[#ffb800] to-[#ff8800] text-black font-black hover:scale-110 shadow-[0_0_8px_rgba(255,184,0,0.6)]'
               }`}
-              title={authorObj.isFollowing ? 'Siguiendo (Toca para dejar de seguir)' : 'Seguir creador'}
+              title={isAuthorFollowing ? 'Siguiendo (Toca para dejar de seguir)' : 'Seguir creador'}
             >
-              {authorObj.isFollowing ? (
+              {isAuthorFollowing ? (
                 <Check size={11} strokeWidth={3} className="text-black" />
               ) : (
                 <Plus size={12} strokeWidth={3} className="text-black" />
@@ -786,7 +814,7 @@ function VideoCard({
           <button
             onClick={(e) => {
               e.stopPropagation();
-              onOpenGifts(authorObj);
+              onOpenGifts(effectiveAuthorObj);
             }}
             className="w-8 h-8 flex items-center justify-center transition-transform active:scale-75 relative text-white hover:text-white/80"
           >

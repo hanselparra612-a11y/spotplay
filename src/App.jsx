@@ -453,7 +453,7 @@ export default function App() {
                   stats: {
                     ...v.stats,
                     views: finalViews,
-                    likes: isLiked ? Math.max(1, rawLikes) : 0,
+                    likes: typeof rawLikes === 'number' ? (isLiked ? Math.max(1, rawLikes) : Math.max(0, rawLikes)) : (isLiked ? 1 : 0),
                   },
                 };
               });
@@ -555,7 +555,7 @@ export default function App() {
                 isBookmarked: userBookmarks.has(v.id),
                 stats: {
                   ...v.stats,
-                  likes: isLiked ? Math.max(1, rawLikes) : 0,
+                  likes: typeof rawLikes === 'number' ? (isLiked ? Math.max(1, rawLikes) : Math.max(0, rawLikes)) : (isLiked ? 1 : 0),
                 },
               };
             });
@@ -704,7 +704,7 @@ export default function App() {
               isBookmarked: userBookmarks.has(v.id),
               stats: {
                 ...v.stats,
-                likes: isLiked ? Math.max(1, rawLikes) : 0,
+                likes: typeof rawLikes === 'number' ? (isLiked ? Math.max(1, rawLikes) : Math.max(0, rawLikes)) : (isLiked ? 1 : 0),
               },
             };
           });
@@ -1093,18 +1093,30 @@ export default function App() {
   // 👥 Detección Inteligente: Redirigir a tu propio perfil o al de otro creador
   const handleOpenCreatorOrMyProfile = (author) => {
     if (!author) return;
-    const isCurrentUserLeonardo = currentUser?.id === 'user-1794726360816' || currentUser?.email === 'leonardoescarlata6@gmail.com' || currentUser?.username?.toLowerCase() === 'leonardo';
+    const isCurrentUserLeonardo = Boolean(
+      currentUser && (
+        currentUser.id === 'user-1794726360816' ||
+        currentUser.email === 'leonardoescarlata6@gmail.com' ||
+        currentUser.username?.toLowerCase() === 'leonardo' ||
+        currentUser.username?.toLowerCase() === 'spot play'
+      )
+    );
 
     const isOwn = Boolean(
-      author.id === currentUser.id ||
-      (currentUser.username && author.username?.toLowerCase() === currentUser.username?.toLowerCase()) ||
-      (currentUser.name && author.name?.toLowerCase() === currentUser.name?.toLowerCase()) ||
+      (currentUser && currentUser.id !== 'guest' && (
+        author.id === currentUser.id ||
+        (currentUser.username && author.username?.toLowerCase() === currentUser.username?.toLowerCase()) ||
+        (currentUser.name && author.name?.toLowerCase() === currentUser.name?.toLowerCase())
+      )) ||
       (isCurrentUserLeonardo && (
         author.id === 'me' ||
         author.id === 'user-1794726360816' ||
         author.username?.toLowerCase() === 'leonardo' ||
+        author.username?.toLowerCase() === 'spot play' ||
         author.username === 'nuevo_creador' ||
-        author.name?.toLowerCase().includes('leonardo')
+        author.username === 'creador_5598' ||
+        author.name?.toLowerCase().includes('leonardo') ||
+        author.name?.toLowerCase().includes('spot play')
       ))
     );
     if (isOwn) {
