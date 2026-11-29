@@ -2174,6 +2174,10 @@ export default function App() {
           onShareSuccess={handleShareSuccess}
           onOpenReport={handleOpenReport}
           onHideVideo={handleHideVideo}
+          onOpenShareApp={() => setIsShareAppModalOpen(true)}
+          onOpenPromote={(vid) => setActivePromoteVideo(vid)}
+          currentUserId={currentUser.id}
+          currentUser={currentUser}
         />
 
         {/* 🛡️ Report Modal (Obligatorio Google Play & AdMob) */}
@@ -2309,6 +2313,11 @@ export default function App() {
             setIsAdMobRewardedOpen(true);
           }}
           onRechargeCoins={handleRechargeCoins}
+          onGoToProfileVideos={() => {
+            setIsWalletOpen(false);
+            setProfileInitialTab('videos');
+            setCurrentTab('profile');
+          }}
         />
 
         {/* 🔥 Promote Video Modal (Publicidad con Billetera, Nequi y Segmentación) */}

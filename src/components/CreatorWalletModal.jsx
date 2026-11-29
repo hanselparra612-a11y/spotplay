@@ -28,6 +28,7 @@ export default function CreatorWalletModal({
   receivedGifts = [],
   onWatchAdForCoins,
   onRechargeCoins,
+  onGoToProfileVideos,
 }) {
   const admobConfig = loadAdMobConfig();
   const [activeTab, setActiveTab] = useState('overview'); // 'overview' | 'recharge' | 'gifts' | 'history'
@@ -190,6 +191,29 @@ export default function CreatorWalletModal({
                   <span>Ver Anuncio</span>
                 </button>
               </div>
+            </div>
+
+            {/* 🔥 Tarjeta de Impulsar Videos con SpotCoins */}
+            <div className="p-3.5 rounded-2xl bg-gradient-to-r from-amber-500/20 via-[#181d2a] to-amber-500/10 border border-amber-400/40 flex items-center justify-between shadow-md">
+              <div className="flex items-center gap-2.5">
+                <div className="w-9 h-9 rounded-xl bg-gradient-to-tr from-amber-400 to-[#ffb800] flex items-center justify-center shrink-0 shadow-sm text-black">
+                  <Flame size={19} className="fill-black stroke-black" />
+                </div>
+                <div>
+                  <p className="text-xs font-black text-white">¿Quieres más vistas?</p>
+                  <p className="text-[10px] text-zinc-400">Pauta tus videos al puesto #1 con SpotCoins</p>
+                </div>
+              </div>
+              <button
+                type="button"
+                onClick={() => {
+                  onClose();
+                  if (onGoToProfileVideos) onGoToProfileVideos();
+                }}
+                className="px-3 py-1.5 rounded-full bg-gradient-to-r from-[#ffb800] to-[#ffa000] text-black font-black text-[11px] hover:brightness-110 active:scale-95 transition-all shadow cursor-pointer shrink-0"
+              >
+                🔥 Impulsar
+              </button>
             </div>
 
             {/* Tarjeta Oficial Google AdMob Partner */}
