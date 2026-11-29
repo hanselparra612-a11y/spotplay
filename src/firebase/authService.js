@@ -53,7 +53,7 @@ export async function registerWithFirebase({ email, password, name, username }) 
     likesCount: '0',
     wallet: {
       balanceCOP: 0,
-      coins: 20, // 🎁 20 SpotCoins de bienvenida
+      coins: 5, // 🎁 5 SpotCoins de bienvenida
       giftEarningsCOP: 0,
     },
     createdAt: new Date().toISOString(),
@@ -161,7 +161,7 @@ export async function loginWithGoogle() {
       followingCount: 0,
       followersCount: '0',
       likesCount: '0',
-      wallet: { balanceCOP: 0, coins: 20, giftEarningsCOP: 0 },
+      wallet: { balanceCOP: 0, coins: 5, giftEarningsCOP: 0 },
       isGoogleAuth: true,
     };
 
@@ -207,7 +207,7 @@ export async function loginWithGoogle() {
     likesCount: '0',
     wallet: {
       balanceCOP: 0,
-      coins: 20, // 🎁 20 SpotCoins de bienvenida
+      coins: 5, // 🎁 5 SpotCoins de bienvenida
       giftEarningsCOP: 0,
     },
     isGoogleAuth: true,
