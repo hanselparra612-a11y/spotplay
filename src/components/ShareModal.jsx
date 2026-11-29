@@ -12,9 +12,31 @@ export default function ShareModal({ isOpen, onClose, video, onShareSuccess, onO
   if (!isOpen || !video) return null;
 
   // Construir URL limpia del video con soporte Open Graph para WhatsApp y Redes Sociales
-  const shareUrl = `${window.location.origin}/v/${video.id}`;
-  const shareTitle = `🎬 Mira este video de @${video.author?.username || 'Spot Play'}`;
-  const shareText = `🔥 ¡Mira este video en Spot Play!: "${video.description?.slice(0, 80) || ''}..." 👇\n${shareUrl}`;
+  const origin = typeof window !== 'undefined' && window.location.origin
+    ? window.location.origin
+    : 'https://spotplay-lime.vercel.app';
+
+  // Obtener miniatura absoluta para WhatsApp y redes
+  let thumbUrl = video.thumbnail || video.cover || '';
+  if (thumbUrl && !thumbUrl.startsWith('http')) {
+    thumbUrl = `${origin}${thumbUrl.startsWith('/') ? '' : '/'}${thumbUrl}`;
+  }
+  if (!thumbUrl) {
+    thumbUrl = `${origin}/spotplay-vitrina-banner.jpg`;
+  }
+
+  const authorName = video.author?.username || video.author?.name || 'Creador';
+  const videoDesc = video.description || 'Mira este video en Spot Play';
+
+  // Parámetros Open Graph enriquecidos para vista previa con miniatura en WhatsApp
+  const shareParams = new URLSearchParams();
+  shareParams.set('t', thumbUrl);
+  shareParams.set('a', authorName);
+  shareParams.set('d', videoDesc.slice(0, 90));
+
+  const shareUrl = `${origin}/v/${encodeURIComponent(video.id)}?${shareParams.toString()}`;
+  const shareTitle = `🎬 Mira este video de @${authorName} en Spot Play`;
+  const shareText = `🔥 ¡Mira este video en Spot Play!: "${videoDesc.slice(0, 80)}" 👇\n${shareUrl}`;
 
   const triggerShareCount = () => {
     if (onShareSuccess) {
@@ -165,12 +187,20 @@ export default function ShareModal({ isOpen, onClose, video, onShareSuccess, onO
         <div className="flex items-center justify-between pb-3 border-b border-white/5">
           <div className="flex items-center gap-2.5 overflow-hidden">
             <div className="w-10 h-10 rounded-xl overflow-hidden bg-black/50 border border-white/10 shrink-0 relative">
-              <video
-                src={video.videoUrl}
-                poster="data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7"
-                className="w-full h-full object-cover"
-                muted
-              />
+              {video.thumbnail || video.cover ? (
+                <img
+                  src={video.thumbnail || video.cover}
+                  alt="thumbnail"
+                  className="w-full h-full object-cover"
+                />
+              ) : (
+                <video
+                  src={video.videoUrl}
+                  poster="data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7"
+                  className="w-full h-full object-cover"
+                  muted
+                />
+              )}
               <div className="absolute inset-0 bg-black/20" />
             </div>
             <div className="truncate">

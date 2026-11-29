@@ -663,7 +663,14 @@ export default function App() {
         targetId = decodeURIComponent(hash.replace('#video-', ''));
       } else {
         const params = new URLSearchParams(window.location.search);
-        if (params.get('v')) targetId = params.get('v');
+        if (params.get('v')) {
+          targetId = decodeURIComponent(params.get('v'));
+        } else if (window.location.pathname.startsWith('/v/')) {
+          const pathMatch = window.location.pathname.match(/\/v\/([^/?#]+)/);
+          if (pathMatch && pathMatch[1]) {
+            targetId = decodeURIComponent(pathMatch[1]);
+          }
+        }
       }
 
       if (targetId && displayedVideos.length > 0) {
