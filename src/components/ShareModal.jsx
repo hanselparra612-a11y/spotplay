@@ -4,7 +4,7 @@ import {
   Share2, Sparkles, CheckCircle2, QrCode, Flag, EyeOff
 } from 'lucide-react';
 
-export default function ShareModal({ isOpen, onClose, video, onShareSuccess, onOpenReport, onHideVideo }) {
+export default function ShareModal({ isOpen, onClose, video, onShareSuccess, onOpenReport, onHideVideo, onOpenShareApp }) {
   const [copied, setCopied] = useState(false);
   const [downloading, setDownloading] = useState(false);
   const [feedbackMsg, setFeedbackMsg] = useState('');
@@ -191,6 +191,30 @@ export default function ShareModal({ isOpen, onClose, video, onShareSuccess, onO
             <X size={16} />
           </button>
         </div>
+
+        {/* Banner para Compartir la App SpotPlay Completa */}
+        {onOpenShareApp && (
+          <button
+            onClick={() => {
+              onClose();
+              onOpenShareApp();
+            }}
+            className="w-full p-2.5 rounded-2xl bg-gradient-to-r from-amber-500/15 via-zinc-800/80 to-amber-500/10 border border-amber-400/30 flex items-center justify-between text-left hover:brightness-110 active:scale-98 transition-all cursor-pointer shadow-md mb-2"
+          >
+            <div className="flex items-center gap-2.5">
+              <div className="w-8 h-8 rounded-xl bg-gradient-to-tr from-[#ffe28a] via-[#ffb800] to-[#d97706] flex items-center justify-center shrink-0 shadow-sm">
+                <Share2 size={15} className="text-black font-black" />
+              </div>
+              <div>
+                <p className="text-xs font-black text-amber-300">¿Quieres compartir la App SpotPlay?</p>
+                <p className="text-[10px] text-zinc-400">Invita a tus amigos con enlace o código QR</p>
+              </div>
+            </div>
+            <span className="text-[10px] bg-gradient-to-r from-[#ffb800] to-[#d97706] text-black font-black px-2.5 py-1 rounded-full shrink-0 shadow-sm">
+              Compartir App
+            </span>
+          </button>
+        )}
 
         {/* Canales de Compartir */}
         <div className="grid grid-cols-4 gap-3 text-center">

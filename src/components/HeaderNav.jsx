@@ -1,5 +1,5 @@
 import React, { useRef } from 'react';
-import { Search, Tv, Play, Video } from 'lucide-react';
+import { Search, Tv, Play, Video, Share2 } from 'lucide-react';
 
 export default function HeaderNav({
   activeFeedTab,
@@ -12,6 +12,7 @@ export default function HeaderNav({
   onRequestMasterAccess,
   followingCount = 0,
   onLogoClick,
+  onOpenShareApp,
 }) {
   const logoTapCountRef = useRef(0);
   const logoTapTimerRef = useRef(null);
@@ -39,7 +40,7 @@ export default function HeaderNav({
 
   return (
     <header className="absolute top-0 left-0 right-0 z-30 flex items-center justify-between px-3 sm:px-3.5 pt-[max(10px,env(safe-area-inset-top,10px))] pb-2 bg-gradient-to-b from-black/60 via-black/20 to-transparent pointer-events-none select-none max-w-full">
-      {/* 1. Lado Izquierdo: Logo Oficial Spot Play + Botón LIVE (sin estorbar la cámara/isla central) */}
+      {/* 1. Lado Izquierdo: Logo Oficial Spot Play + Botón LIVE */}
       <div className="flex items-center gap-1.5 sm:gap-2 pointer-events-auto z-10 shrink-0">
         <button
           onClick={handleLogoTap}
@@ -70,9 +71,19 @@ export default function HeaderNav({
         </button>
       </div>
 
-      {/* 2. Lado Derecho: [Crear] + [Buscador] */}
+      {/* 2. Lado Derecho: [Compartir App] + [Crear] + [Buscador] */}
       <div className="flex items-center gap-1.5 sm:gap-2 pointer-events-auto z-10 shrink-0 pr-0.5">
-        {/* Botón Crear (Cápsula Dorada Oficial Spot Play con Letras Blancas) */}
+        {/* Botón Compartir App Spot Play */}
+        <button
+          onClick={onOpenShareApp}
+          className="h-7 sm:h-7.5 px-2 rounded-full flex items-center gap-1 text-white hover:text-white/90 active:scale-90 transition-transform bg-black/45 backdrop-blur-md border border-amber-400/30 shadow-md cursor-pointer shrink-0"
+          title="Compartir Spot Play con Amigos"
+        >
+          <Share2 size={13} strokeWidth={2.2} className="text-[#ffb800]" />
+          <span className="text-[10px] font-bold text-amber-200 hidden xs:inline">Compartir</span>
+        </button>
+
+        {/* Botón Crear (Cápsula Dorada Oficial Spot Play) */}
         <button
           onClick={onOpenCreateMenu}
           className="h-7 sm:h-7.5 px-2.5 sm:px-3 rounded-full bg-gradient-to-r from-[#ffe28a] via-[#ffb800] to-[#d97706] flex items-center gap-1 sm:gap-1.5 shadow-[0_0_12px_rgba(255,184,0,0.55)] border border-white/40 active:scale-95 hover:brightness-105 transition-all cursor-pointer shrink-0"

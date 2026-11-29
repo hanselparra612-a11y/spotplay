@@ -5,6 +5,7 @@ import BottomNav from './components/BottomNav';
 import VideoCard from './components/VideoCard';
 import CommentsDrawer from './components/CommentsDrawer';
 import ShareModal from './components/ShareModal';
+import ShareAppModal from './components/ShareAppModal';
 import UploadModal from './components/UploadModal';
 import AudioDetailModal from './components/AudioDetailModal';
 import CreatorProfileView from './components/CreatorProfileView';
@@ -212,6 +213,7 @@ export default function App() {
   const [isStoriesOpen, setIsStoriesOpen] = useState(false);
   const [isCreateMenuOpen, setIsCreateMenuOpen] = useState(false);
   const [isLiveStudioOpen, setIsLiveStudioOpen] = useState(false);
+  const [isShareAppModalOpen, setIsShareAppModalOpen] = useState(false);
   const [isAdminOpen, setIsAdminOpen] = useState(false);
   const [isAdMobRewardedOpen, setIsAdMobRewardedOpen] = useState(false);
   // 🔐 Seguridad Maestro (Solo Dueño)
@@ -1848,6 +1850,7 @@ export default function App() {
         {/* FEED VIEW (Mantiene la memoria del DOM y posición de scroll) */}
         <div className={`relative w-full h-full flex flex-col ${currentTab === 'feed' ? '' : 'hidden'}`}>
           <HeaderNav
+            onOpenShareApp={() => setIsShareAppModalOpen(true)}
             activeFeedTab={feedFilter}
             onSelectFeedTab={handleSelectFeedTab}
             onOpenSearch={() => setCurrentTab('explore')}
@@ -2150,7 +2153,13 @@ export default function App() {
           onOpenCreatorProfile={handleOpenCreatorOrMyProfile}
         />
 
-        {/* Share Modal */}
+                {/* Share App Modal (Compartir SpotPlay con Amigos) */}
+        <ShareAppModal
+          isOpen={isShareAppModalOpen}
+          onClose={() => setIsShareAppModalOpen(false)}
+        />
+
+{/* Share Modal */}
         <ShareModal
           isOpen={Boolean(activeShareVideo)}
           video={activeShareVideo}
