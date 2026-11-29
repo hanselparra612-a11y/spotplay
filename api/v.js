@@ -1,13 +1,15 @@
 export default function handler(req, res) {
-  const { id = '', t = '', a = '', d = '' } = req.query || {};
+  const { id = '', t = '', a = '', d = '', p = '', pr = '' } = req.query || {};
   const origin = 'https://spotplay-lime.vercel.app';
   
   const videoId = String(id || '').trim();
   let author = a ? decodeSafe(a) : 'Spot Play';
   let desc = d ? decodeSafe(d) : 'Mira este video viral en Spot Play.';
   let thumb = t ? decodeSafe(t) : '';
+  let product = p ? decodeSafe(p) : '';
+  let price = pr ? decodeSafe(pr) : '';
 
-  // Asegurar protocolo HTTPS completo para Open Graph de WhatsApp
+  // Asegurar protocolo HTTPS completo para Open Graph de WhatsApp y Telegram
   if (thumb && !thumb.startsWith('http')) {
     thumb = `${origin}${thumb.startsWith('/') ? '' : '/'}${thumb}`;
   }
@@ -21,9 +23,15 @@ export default function handler(req, res) {
     }
   }
 
-  const title = author && author !== 'Spot Play' 
-    ? `🎬 Mira el video de @${author} en Spot Play`
-    : `🎬 Mira este video en Spot Play`;
+  let title = '';
+  if (product) {
+    title = `🛍️ Pedido: ${product}${price ? ' (' + price + ')' : ''} - Spot Play`;
+    desc = `¡Hola! Me interesa ${product} visto con @${author} en Spot Play. Toca aquí para ver el video y confirmar tu pedido directo.`;
+  } else if (author && author !== 'Spot Play') {
+    title = `🎬 Mira el video de @${author} en Spot Play`;
+  } else {
+    title = `🎬 Mira este video en Spot Play`;
+  }
 
   const canonicalUrl = `${origin}/v/${encodeURIComponent(videoId)}`;
   const targetUrl = videoId ? `/?v=${encodeURIComponent(videoId)}` : '/';
