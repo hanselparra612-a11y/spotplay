@@ -39,6 +39,7 @@ import {
   savePersistedVideos,
   loadPersistedUser,
   savePersistedUser,
+  GUEST_USER,
   loadPersistedBookmarks,
   savePersistedBookmarks,
   loadPersistedLikes,
@@ -443,7 +444,10 @@ export default function App() {
           if (Array.isArray(serverUsers) && serverUsers.length > 0) {
             // Sincronizar el perfil del usuario actual según su sesión
             setCurrentUser((prev) => {
-              const isOwner = !prev || prev.id === 'guest' || prev.id === 'me' || prev.id === 'user-1794726360816' || prev.email === 'leonardoescarlata6@gmail.com' || prev.username === 'Leonardo';
+              if (!prev || prev.id === 'guest') {
+                return prev || GUEST_USER;
+              }
+              const isOwner = prev.id === 'user-1794726360816' || prev.email === 'leonardoescarlata6@gmail.com' || prev.username === 'Leonardo';
               if (isOwner) {
                 const ownerUser = serverUsers.find(
                   (u) => u.email === 'leonardoescarlata6@gmail.com' || u.id === 'user-1794726360816' || u.username === 'Leonardo'
@@ -2041,7 +2045,13 @@ export default function App() {
             bookmarkedVideos={videos.filter((v) => v.isBookmarked)}
             likedVideos={videos.filter((v) => v.isLiked)}
             onSelectVideo={handleSelectVideo}
-            onOpenEditProfile={() => setIsEditProfileOpen(true)}
+            onOpenEditProfile={() => {
+              if (!currentUser || currentUser.id === 'guest') {
+                setIsAuthOpen(true);
+                return;
+              }
+              setIsEditProfileOpen(true);
+            }}
             onOpenWallet={() => setIsWalletOpen(true)}
             onOpenAuth={() => setIsAuthOpen(true)}
             onLogout={handleLogout}
@@ -2132,6 +2142,10 @@ export default function App() {
           currentUser={currentUser}
           onClose={() => setIsCreateMenuOpen(false)}
           onRecordVideo={() => {
+            if (!currentUser || currentUser.id === 'guest') {
+              setIsAuthOpen(true);
+              return;
+            }
             setUploadPreFill({ videoUrl: null, sound: null });
             setIsCameraOpen(true);
           }}
@@ -2141,10 +2155,18 @@ export default function App() {
             setCurrentTab('vitrina');
           }}
           onUploadVideo={() => {
+            if (!currentUser || currentUser.id === 'guest') {
+              setIsAuthOpen(true);
+              return;
+            }
             setUploadPreFill({ videoUrl: null, sound: null });
             setIsUploadOpen(true);
           }}
           onGoLive={() => {
+            if (!currentUser || currentUser.id === 'guest') {
+              setIsAuthOpen(true);
+              return;
+            }
             setIsLiveStudioOpen(true);
           }}
         />

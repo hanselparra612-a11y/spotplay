@@ -329,11 +329,40 @@ export function savePersistedVideos(videos) {
   }
 }
 
+export const GUEST_USER = {
+  id: 'guest',
+  name: 'Invitado',
+  username: 'invitado',
+  avatar: 'https://images.unsplash.com/photo-1535713875002-d1d0cf377fde?w=200&auto=format&fit=crop&q=80',
+  bio: 'Modo invitado. ¡Crea tu cuenta para subir videos y ganar SpotCoins!',
+  followingCount: 0,
+  followersCount: '0',
+  likesCount: '0',
+  coins: 0,
+  wallet: {
+    coins: 0,
+    totalGiftsReceivedCoins: 0,
+    adMobRewardsWatched: 0,
+    transactions: [],
+  },
+  receivedGifts: [],
+};
+
 export function loadPersistedUser() {
   try {
     const raw = localStorage.getItem(USER_STORAGE_KEY);
-    if (!raw) return CURRENT_USER;
+    if (!raw) return GUEST_USER;
     const parsed = JSON.parse(raw);
+    if (!parsed || parsed.id === 'guest') {
+      return {
+        ...GUEST_USER,
+        ...(parsed || {}),
+        id: 'guest',
+        name: 'Invitado',
+        username: 'invitado',
+      };
+    }
+
     const rawTransactions =
       parsed.wallet?.transactions && parsed.wallet.transactions.length > 0
         ? parsed.wallet.transactions
@@ -342,13 +371,13 @@ export function loadPersistedUser() {
     // Limpieza estricta de campos COP obsoletos y unificación 100% en SpotCoins
     const cleanCoins = (typeof parsed.wallet?.coins === 'number' && !isNaN(parsed.wallet.coins))
       ? parsed.wallet.coins
-      : ((typeof parsed.coins === 'number' && !isNaN(parsed.coins)) ? parsed.coins : CURRENT_USER.wallet.coins);
+      : ((typeof parsed.coins === 'number' && !isNaN(parsed.coins)) ? parsed.coins : 0);
 
     const cleanReceivedGifts = Array.isArray(parsed.receivedGifts)
       ? parsed.receivedGifts.filter(
           (g) => !['rg-lion-1', 'rg-1', 'rg-live-1', 'rg-2', 'rg-3'].includes(g.id)
         )
-      : (CURRENT_USER.receivedGifts || []);
+      : [];
 
     const giftsSum = cleanReceivedGifts.reduce((sum, g) => sum + (Number(g.coins) || 0), 0);
 
@@ -358,7 +387,7 @@ export function loadPersistedUser() {
       adMobRewardsWatched:
         typeof parsed.wallet?.adMobRewardsWatched === 'number'
           ? parsed.wallet.adMobRewardsWatched
-          : CURRENT_USER.wallet.adMobRewardsWatched,
+          : 0,
       transactions: (rawTransactions || []).filter(
         (tx) => !['tx-1', 'tx-2', 'tx-3', 'tx-4', 'tx-5'].includes(tx.id)
       ).map((tx) => ({
@@ -368,17 +397,22 @@ export function loadPersistedUser() {
       })),
     };
 
-    const isRealAvatar = parsed.avatar && typeof parsed.avatar === 'string' && parsed.avatar.startsWith('data:image');
+    const isRealAvatar = parsed.avatar && typeof parsed.avatar === 'string' && (parsed.avatar.startsWith('data:image') || parsed.avatar.startsWith('http'));
     const cleanFollowers = typeof parsed.followersCount === 'number' ? parsed.followersCount : 0;
     const cleanFollowing = typeof parsed.followingCount === 'number' ? parsed.followingCount : 0;
     const cleanLikes = typeof parsed.likesCount === 'number' ? parsed.likesCount : 0;
 
     const cleanId = (!parsed.id || parsed.id === 'me') ? CURRENT_USER.id : parsed.id;
-    const cleanName = (!parsed.name || parsed.name === 'Mi Perfil Creador' || parsed.name === 'nuevo_creador') ? CURRENT_USER.name : parsed.name;
-    const cleanUsername = (!parsed.username || parsed.username === 'nuevo_creador' || parsed.username === 'mi_spotplay') ? CURRENT_USER.username : parsed.username;
+    const isLeonardo = cleanId === CURRENT_USER.id || parsed.username === 'Leonardo';
+    const cleanName = (!parsed.name || parsed.name === 'Mi Perfil Creador' || parsed.name === 'nuevo_creador')
+      ? (isLeonardo ? CURRENT_USER.name : 'Usuario')
+      : parsed.name;
+    const cleanUsername = (!parsed.username || parsed.username === 'nuevo_creador' || parsed.username === 'mi_spotplay')
+      ? (isLeonardo ? CURRENT_USER.username : 'usuario')
+      : parsed.username;
 
     return {
-      ...CURRENT_USER,
+      ...(isLeonardo ? CURRENT_USER : GUEST_USER),
       ...parsed,
       id: cleanId,
       name: cleanName,
@@ -387,14 +421,14 @@ export function loadPersistedUser() {
       followingCount: cleanFollowing,
       baseLikesCount: 0,
       likesCount: cleanLikes,
-      avatar: isRealAvatar ? parsed.avatar : CURRENT_USER.avatar,
-      bio: typeof parsed.bio === 'string' ? parsed.bio.replace(/VideoSpot/gi, 'Spot Play').replace(/SpotPlay/gi, 'Spot Play') : CURRENT_USER.bio,
+      avatar: isRealAvatar ? parsed.avatar : (isLeonardo ? CURRENT_USER.avatar : GUEST_USER.avatar),
+      bio: typeof parsed.bio === 'string' ? parsed.bio.replace(/VideoSpot/gi, 'Spot Play').replace(/SpotPlay/gi, 'Spot Play') : (isLeonardo ? CURRENT_USER.bio : GUEST_USER.bio),
       coins: cleanCoins,
       wallet: cleanWallet,
       receivedGifts: cleanReceivedGifts,
     };
   } catch (err) {
-    return CURRENT_USER;
+    return GUEST_USER;
   }
 }
 
