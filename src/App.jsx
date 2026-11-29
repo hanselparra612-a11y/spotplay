@@ -44,6 +44,8 @@ import {
   savePersistedBookmarks,
   loadPersistedLikes,
   savePersistedLikes,
+  loadPersistedFollows,
+  savePersistedFollows,
   loadPersistedViews,
   savePersistedViews,
   loadPersistedReports,
@@ -343,17 +345,17 @@ export default function App() {
 
           if (isLeonardo) {
             const authorLeo = {
-              id: 'user-1794726360816',
-              name: 'Leonardo',
-              username: 'Leonardo',
-              avatar: (currentUser?.avatar?.startsWith('data:image') ? currentUser.avatar : v.author?.avatar) || '/default-avatar.png',
-              bio: currentUser?.bio || 'Creador oficial en Spot Play ✨🎥',
+              id: CURRENT_USER.id,
+              name: CURRENT_USER.name,
+              username: CURRENT_USER.username,
+              avatar: CURRENT_USER.avatar,
+              bio: CURRENT_USER.bio,
               isVerified: true,
               followersCount: 0,
               followingCount: 0,
               likesCount: 0,
             };
-            return ['user-1794726360816', authorLeo];
+            return [CURRENT_USER.id, authorLeo];
           }
           return [v.author?.id || v.author?.username, v.author];
         })
@@ -537,13 +539,18 @@ export default function App() {
           const deletedIds = getDeletedVideoIds();
           const userLikes = new Set(loadPersistedLikes());
           const userBookmarks = new Set(loadPersistedBookmarks());
+          const followedCreators = new Set(loadPersistedFollows());
           const validStored = storedVideos
             .filter((v) => !deletedIds.has(v.id) && !v.description?.toLowerCase().includes('piloto'))
             .map((v) => {
               const isLiked = userLikes.has(v.id);
               const rawLikes = typeof v.stats?.likes === 'number' ? v.stats.likes : 0;
+              const isFollowing = Boolean(
+                v.author && (followedCreators.has(v.author.id) || (v.author.username && followedCreators.has(v.author.username)))
+              );
               return {
                 ...v,
+                author: v.author ? { ...v.author, isFollowing } : v.author,
                 isLiked,
                 isBookmarked: userBookmarks.has(v.id),
                 stats: {
@@ -665,6 +672,7 @@ export default function App() {
         const deletedIds = getDeletedVideoIds();
         const userLikes = new Set(loadPersistedLikes());
         const userBookmarks = new Set(loadPersistedBookmarks());
+        const followedCreators = new Set(loadPersistedFollows());
         const filtered = latestVideos
           .filter((v) => !deletedIds.has(v.id) && !v.description?.toLowerCase().includes('piloto'))
           .map((v) => {
@@ -672,6 +680,9 @@ export default function App() {
             const rawLikes = typeof v.stats?.likes === 'number' ? v.stats.likes : 0;
             const isAccidentalCreator = v.author?.username === 'creador_5598' || (v.author?.username && v.author.username.startsWith('creador_'));
             const isOwnerVideo = !v.author || v.author.id === 'user-1794726360816' || v.author.id === 'me' || v.author.username?.toLowerCase() === 'spot play' || v.author.name?.toLowerCase() === 'spot play' || v.author.username?.toLowerCase() === 'leonardo' || v.author.name?.toLowerCase() === 'leonardo' || isAccidentalCreator;
+            const isFollowing = Boolean(
+              !isOwnerVideo && v.author && (followedCreators.has(v.author.id) || (v.author.username && followedCreators.has(v.author.username)))
+            );
             const author = isOwnerVideo
               ? {
                   ...v.author,
@@ -680,8 +691,12 @@ export default function App() {
                   username: CURRENT_USER.username,
                   avatar: CURRENT_USER.avatar,
                   isVerified: true,
+                  isFollowing: false,
                 }
-              : v.author;
+              : {
+                  ...v.author,
+                  isFollowing,
+                };
             return {
               ...v,
               author,
@@ -1184,18 +1199,20 @@ export default function App() {
       return updated;
     });
 
-    // 2. Persistir lista de IDs/handles seguidos
+    // 2. Persistir lista de IDs/handles seguidos de forma permanente
     try {
-      const rawFollowed = localStorage.getItem('spotplay_followed_creator_ids_v1');
-      const followedSet = new Set(rawFollowed ? JSON.parse(rawFollowed) : []);
+      const currentFollowed = loadPersistedFollows();
+      const followedSet = new Set(currentFollowed);
       if (nextFollowingState) {
-        followedSet.add(authorId);
+        if (authorId) followedSet.add(authorId);
         if (authorUsername) followedSet.add(authorUsername);
       } else {
-        followedSet.delete(authorId);
+        if (authorId) followedSet.delete(authorId);
         if (authorUsername) followedSet.delete(authorUsername);
       }
-      localStorage.setItem('spotplay_followed_creator_ids_v1', JSON.stringify(Array.from(followedSet)));
+      const updatedArray = Array.from(followedSet);
+      savePersistedFollows(updatedArray);
+      localStorage.setItem('spotplay_followed_creator_ids_v1', JSON.stringify(updatedArray));
     } catch {}
 
     // 3. Actualizar perfil de creador si está abierto

@@ -224,6 +224,25 @@ export function savePersistedLikes(likedIds) {
   }
 }
 
+export const FOLLOWS_STORAGE_KEY = 'spotplay_followed_creator_ids_v2';
+
+export function loadPersistedFollows() {
+  try {
+    const raw = localStorage.getItem(FOLLOWS_STORAGE_KEY) || localStorage.getItem('spotplay_followed_creator_ids_v1');
+    return raw ? JSON.parse(raw) : [];
+  } catch (err) {
+    return [];
+  }
+}
+
+export function savePersistedFollows(followedIds) {
+  try {
+    localStorage.setItem(FOLLOWS_STORAGE_KEY, JSON.stringify(followedIds));
+  } catch (err) {
+    console.warn('Error al guardar seguidos en localStorage:', err);
+  }
+}
+
 export const VIEWS_STORAGE_KEY = 'spotplay_video_views';
 
 export function loadPersistedViews() {
@@ -248,6 +267,7 @@ export function loadPersistedVideos() {
     const raw = localStorage.getItem(VIDEOS_STORAGE_KEY);
     const bookmarkedIds = new Set(loadPersistedBookmarks());
     const likedIds = new Set(loadPersistedLikes());
+    const followedCreators = new Set(loadPersistedFollows());
     const viewsMap = loadPersistedViews();
     let list = INITIAL_VIDEOS;
     if (raw) {
@@ -336,10 +356,14 @@ export function loadPersistedVideos() {
       const rawGifts = typeof v.stats?.giftsCount === 'number' ? v.stats.giftsCount : 0;
       const cleanGifts = rawGifts > 99 ? (hasUserGifted ? 1 : 0) : rawGifts;
 
-      // Saneamiento de autor a Modo Real
+      // Saneamiento de autor a Modo Real con persistencia de seguidos
+      const isFollowing = Boolean(
+        v.author && (followedCreators.has(v.author.id) || (v.author.username && followedCreators.has(v.author.username)))
+      );
       const cleanAuthor = v.author
         ? {
             ...v.author,
+            isFollowing,
             followersCount: typeof v.author.followersCount === 'number' ? v.author.followersCount : 0,
             followingCount: typeof v.author.followingCount === 'number' ? v.author.followingCount : 0,
             likesCount: typeof v.author.likesCount === 'number' ? v.author.likesCount : 0,
