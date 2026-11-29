@@ -344,6 +344,17 @@ export default function ProfileView({
         {currentUser.name}
       </h1>
 
+      {/* Botón directo de Editar Perfil */}
+      {currentUser.id !== 'guest' && (
+        <button
+          onClick={onOpenEditProfile}
+          className="mb-3 px-4 py-1.5 rounded-full bg-white/10 hover:bg-white/15 border border-white/10 text-xs font-semibold text-white flex items-center gap-1.5 active:scale-95 transition-all shadow-sm"
+        >
+          <Edit3 size={13} className="text-[#ffb800]" />
+          <span>Editar perfil</span>
+        </button>
+      )}
+
       {/* 🚀 BANNER INVITADO DESTACADO: CREAR CUENTA / INICIAR SESIÓN */}
       {currentUser.id === 'guest' && (
         <div className="w-full max-w-xs mb-4 space-y-2.5 animate-in fade-in zoom-in-95 duration-200">

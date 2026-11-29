@@ -212,6 +212,7 @@ export default function App() {
   const [activeChatPartner, setActiveChatPartner] = useState(null);
   const [isEditProfileOpen, setIsEditProfileOpen] = useState(false);
   const [showFirebaseModal, setShowFirebaseModal] = useState(false);
+  const ownerProfileRef = useRef(null);
 
   // 💰 Monetization Modals State
   const [activeGiftsCreator, setActiveGiftsCreator] = useState(null);
@@ -561,9 +562,10 @@ export default function App() {
     // 1. Escuchar la foto oficial de Leonardo en Firestore para actualizar el riel y las historias
     const unsubOwner = subscribeOwnerProfile((ownerData) => {
       if (ownerData && ownerData.avatar) {
+        ownerProfileRef.current = ownerData;
         setVideos((prev) =>
           prev.map((v) => {
-            const isLeo = !v.author || v.author.id === 'user-1794726360816' || v.author.username === 'Spot play' || v.author.name === 'Spot play' || v.author.username === 'Leonardo';
+            const isLeo = !v.author || v.author.id === 'user-1794726360816' || v.author.username === 'Spot play' || v.author.name === 'Spot play' || v.author.username === 'Leonardo' || v.author.name === 'Leonardo';
             if (isLeo) {
               return {
                 ...v,
@@ -582,7 +584,15 @@ export default function App() {
     });
 
     // 2. Si este es el dispositivo del dueño y tiene una foto real nueva, sincronizarla con la nube
-    const isOwner = (typeof window !== 'undefined' && localStorage.getItem(OWNER_DEVICE_KEY) === 'true') || currentUser?.id === OWNER_USER_ID;
+    const isOwner = (typeof window !== 'undefined' && (
+        localStorage.getItem(OWNER_DEVICE_KEY) === 'true' ||
+        localStorage.getItem('spotplay_is_owner_device_v1') === 'true'
+      )) ||
+      currentUser?.id === OWNER_USER_ID ||
+      currentUser?.id === 'me' ||
+      currentUser?.username?.toLowerCase() === 'spot play' ||
+      currentUser?.name?.toLowerCase() === 'spot play' ||
+      currentUser?.username?.toLowerCase() === 'leonardo';
     if (isOwner && currentUser?.avatar && (currentUser.avatar.startsWith('data:image') || currentUser.avatar.startsWith('http'))) {
       syncOwnerProfileToCloud(currentUser);
     }
@@ -641,8 +651,11 @@ export default function App() {
           .map((v) => {
             const isLiked = userLikes.has(v.id);
             const rawLikes = typeof v.stats?.likes === 'number' ? v.stats.likes : 0;
+            const isLeo = !v.author || v.author.id === 'user-1794726360816' || v.author.username === 'Spot play' || v.author.name === 'Spot play' || v.author.username === 'Leonardo' || v.author.name === 'Leonardo';
+            const ownerAvatar = ownerProfileRef.current?.avatar;
             return {
               ...v,
+              author: isLeo && ownerAvatar ? { ...v.author, avatar: ownerAvatar } : v.author,
               isLiked,
               isBookmarked: userBookmarks.has(v.id),
               stats: {
@@ -2382,7 +2395,15 @@ export default function App() {
           onClose={() => setIsEditProfileOpen(false)}
           onSave={(updated) => {
             setCurrentUser(updated);
-            const isOwner = (typeof window !== 'undefined' && localStorage.getItem(OWNER_DEVICE_KEY) === 'true') || updated?.id === OWNER_USER_ID;
+            const isOwner = (typeof window !== 'undefined' && (
+                localStorage.getItem(OWNER_DEVICE_KEY) === 'true' ||
+                localStorage.getItem('spotplay_is_owner_device_v1') === 'true'
+              )) ||
+              updated?.id === OWNER_USER_ID ||
+              updated?.id === 'me' ||
+              updated?.username?.toLowerCase() === 'spot play' ||
+              updated?.name?.toLowerCase() === 'spot play' ||
+              updated?.username?.toLowerCase() === 'leonardo';
             if (isOwner) {
               try { syncOwnerProfileToCloud(updated); } catch (e) {}
             }

@@ -401,7 +401,10 @@ export function loadPersistedUser() {
     }
 
     // Verificar si este dispositivo es legítimamente el del propietario (Leonardo)
-    const isOwnerDevice = typeof window !== 'undefined' && localStorage.getItem(OWNER_DEVICE_KEY) === 'true';
+    const isOwnerDevice = typeof window !== 'undefined' && (
+      localStorage.getItem(OWNER_DEVICE_KEY) === 'true' ||
+      localStorage.getItem('spotplay_is_owner_device_v1') === 'true'
+    );
     const rawDeleted = typeof window !== 'undefined' ? localStorage.getItem(DELETED_VIDEOS_KEY) : null;
     let hasOwnerDeletedVideos = false;
     try {
