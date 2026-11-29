@@ -70,6 +70,8 @@ import {
   deleteFirestoreVideo,
   syncDeletedVideoIdsToCloud,
   subscribeDeletedVideoIds,
+  syncOwnerProfileToCloud,
+  subscribeOwnerProfile,
 } from './firebase/videoService';
 import { isFirebaseConfigured } from './firebase/config';
 
@@ -553,6 +555,42 @@ export default function App() {
     savePersistedUser(currentUser);
   }, [currentUser]);
 
+
+  // Sincronizar perfil oficial del dueño (foto nueva) en todos los celulares
+  useEffect(() => {
+    // 1. Escuchar la foto oficial de Leonardo en Firestore para actualizar el riel y las historias
+    const unsubOwner = subscribeOwnerProfile((ownerData) => {
+      if (ownerData && ownerData.avatar) {
+        setVideos((prev) =>
+          prev.map((v) => {
+            const isLeo = !v.author || v.author.id === 'user-1794726360816' || v.author.username === 'Spot play' || v.author.name === 'Spot play' || v.author.username === 'Leonardo';
+            if (isLeo) {
+              return {
+                ...v,
+                author: {
+                  ...v.author,
+                  avatar: ownerData.avatar,
+                  name: ownerData.name || v.author.name,
+                  username: ownerData.username || v.author.username,
+                },
+              };
+            }
+            return v;
+          })
+        );
+      }
+    });
+
+    // 2. Si este es el dispositivo del dueño y tiene una foto real nueva, sincronizarla con la nube
+    const isOwner = (typeof window !== 'undefined' && localStorage.getItem(OWNER_DEVICE_KEY) === 'true') || currentUser?.id === OWNER_USER_ID;
+    if (isOwner && currentUser?.avatar && (currentUser.avatar.startsWith('data:image') || currentUser.avatar.startsWith('http'))) {
+      syncOwnerProfileToCloud(currentUser);
+    }
+
+    return () => {
+      if (typeof unsubOwner === 'function') unsubOwner();
+    };
+  }, [currentUser]);
 
   // Sincronizar videos eliminados en Firestore para que se reflejen en todos los celulares
   useEffect(() => {
@@ -2342,7 +2380,13 @@ export default function App() {
           isOpen={isEditProfileOpen}
           currentUser={currentUser}
           onClose={() => setIsEditProfileOpen(false)}
-          onSave={setCurrentUser}
+          onSave={(updated) => {
+            setCurrentUser(updated);
+            const isOwner = (typeof window !== 'undefined' && localStorage.getItem(OWNER_DEVICE_KEY) === 'true') || updated?.id === OWNER_USER_ID;
+            if (isOwner) {
+              try { syncOwnerProfileToCloud(updated); } catch (e) {}
+            }
+          }}
         />
 
         {/* ✏️ Modal Oficial para Editar Video Publicado */}

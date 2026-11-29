@@ -1,5 +1,6 @@
 import {
   collection,
+  getDocs,
   query,
   orderBy,
   onSnapshot,
@@ -226,5 +227,68 @@ export async function addFirestoreComment(videoId, comment) {
     });
   } catch (error) {
     console.warn('Error al guardar comentario en Firestore:', error);
+  }
+}
+
+/**
+ * Sincroniza el perfil oficial del dueño y actualiza la foto en todos los videos de Firestore
+ */
+export async function syncOwnerProfileToCloud(profile) {
+  if (!isFirebaseConfigured || !db || !profile || !profile.avatar) return;
+  try {
+    const ref = doc(db, 'system', 'owner_profile');
+    await setDoc(ref, {
+      id: profile.id || 'user-1794726360816',
+      name: profile.name || 'Spot play',
+      username: profile.username || 'Spot play',
+      avatar: profile.avatar,
+      bio: profile.bio || '',
+      updatedAt: serverTimestamp(),
+    }, { merge: true });
+    console.log('✅ Perfil del dueño sincronizado en Firestore con nueva foto');
+
+    // Actualizar también los videos en Firestore en segundo plano
+    const vidsSnap = await getDocs(collection(db, COLLECTION_NAME));
+    const batchPromises = [];
+    vidsSnap.forEach((docSnap) => {
+      const data = docSnap.data();
+      const isLeo = !data.author || data.author.id === 'user-1794726360816' || data.author.username === 'Spot play' || data.author.name === 'Spot play' || data.author.username === 'Leonardo';
+      if (isLeo) {
+        batchPromises.push(
+          updateDoc(doc(db, COLLECTION_NAME, docSnap.id), {
+            'author.avatar': profile.avatar,
+            'author.name': profile.name || data.author?.name || 'Spot play',
+            'author.username': profile.username || data.author?.username || 'Spot play',
+          }).catch(() => {})
+        );
+      }
+    });
+    await Promise.all(batchPromises);
+    console.log('✅ Todos los videos en Firestore actualizados con la nueva foto');
+  } catch (error) {
+    console.warn('Error al sincronizar perfil del dueño con Firestore:', error);
+  }
+}
+
+/**
+ * Escucha en tiempo real el perfil oficial del dueño
+ */
+export function subscribeOwnerProfile(onUpdate) {
+  if (!isFirebaseConfigured || !db) return () => {};
+  try {
+    const ref = doc(db, 'system', 'owner_profile');
+    return onSnapshot(
+      ref,
+      (snap) => {
+        if (snap.exists()) {
+          onUpdate(snap.data());
+        }
+      },
+      (err) => {
+        console.warn('Error al escuchar owner_profile:', err);
+      }
+    );
+  } catch (error) {
+    return () => {};
   }
 }
