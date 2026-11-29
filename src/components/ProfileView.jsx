@@ -476,14 +476,18 @@ export default function ProfileView({
           <div>
             <p className="text-[10px] uppercase font-bold text-[#ffb800]">Vitrina Comercial</p>
             <p className="text-sm font-black text-white flex items-center gap-1.5">
-              <span>Mi Vitrina Comercial</span>
-              <span className="text-[9px] px-1.5 py-0.2 rounded-full bg-[#ffb800]/25 text-[#ffb800] font-bold">Tienda</span>
+              <span>{currentUser.id === 'guest' ? 'Explorar Vitrina Comercial' : 'Mi Vitrina Comercial'}</span>
+              <span className="text-[9px] px-1.5 py-0.2 rounded-full bg-[#ffb800]/25 text-[#ffb800] font-bold">
+                {currentUser.id === 'guest' ? 'Catálogo' : 'Tienda'}
+              </span>
             </p>
-            <p className="text-[10px] text-zinc-400 font-normal">Tus productos en venta dentro de Spot Play</p>
+            <p className="text-[10px] text-zinc-400 font-normal">
+              {currentUser.id === 'guest' ? 'Explora tiendas locales y compra por WhatsApp' : 'Tus productos en venta dentro de Spot Play'}
+            </p>
           </div>
         </div>
         <div className="flex items-center gap-1 text-[#ffb800] text-xs font-bold">
-          <span>Entrar</span>
+          <span>{currentUser.id === 'guest' ? 'Ver Tiendas' : 'Entrar'}</span>
           <ArrowRight size={14} />
         </div>
       </div>

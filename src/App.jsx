@@ -2197,7 +2197,11 @@ export default function App() {
             onOpenPromote={(vid) => setActivePromoteVideo(vid)}
             onOpenInbox={() => setCurrentTab('inbox')}
             onOpenVitrina={() => {
-              setVitrinaOpenStore(true);
+              if (currentUser && currentUser.id !== 'guest') {
+                setVitrinaOpenStore(true);
+              } else {
+                setVitrinaOpenStore(false);
+              }
               setCurrentTab('vitrina');
             }}
           />

@@ -76,13 +76,19 @@ export default function VitrinaView({ currentUser, onBack, openStore = false, is
     params.set('spotplay_origin', origin);
   }
 
+  const isGuest = !currentUser || !currentUser.id || currentUser.id === 'guest';
+
   // Si se solicita abrir la tienda del usuario directamente (ej. desde Perfil)
-  if (openStore) {
+  if (openStore && !isGuest) {
     params.set('open_store', '1');
   }
 
-  // SSO Automático: si el usuario está autenticado en Spot Play, lo identificamos en la Vitrina
-  if (currentUser && currentUser.id && currentUser.id !== 'guest') {
+  // Si es invitado, indicar explícitamente a VitrinaSpot que limpie cualquier sesión previa
+  if (isGuest) {
+    params.set('guest', '1');
+    params.delete('open_store');
+  } else {
+    // SSO Automático: si el usuario está autenticado en Spot Play, lo identificamos en la Vitrina
     params.set('sso', '1');
     params.set('uid', currentUser.id);
     params.set('name', currentUser.name || currentUser.username || '');
@@ -106,19 +112,25 @@ export default function VitrinaView({ currentUser, onBack, openStore = false, is
 
   const handleIframeLoad = () => {
     setIsLoading(false);
-    if (iframeRef.current && iframeRef.current.contentWindow && currentUser && currentUser.id !== 'guest') {
-      try {
-        iframeRef.current.contentWindow.postMessage({
-          type: 'SPOTPLAY_AUTH_SYNC',
-          user: {
-            id: currentUser.id,
-            name: currentUser.name || currentUser.username || '',
-            avatar: currentUser.avatar || '',
-            email: currentUser.email || '',
-          }
-        }, '*');
-      } catch (err) {
-        // Safe cross-origin ignore
+    if (iframeRef.current && iframeRef.current.contentWindow) {
+      if (isGuest) {
+        try {
+          iframeRef.current.contentWindow.postMessage({
+            type: 'SPOTPLAY_LOGOUT_STORE'
+          }, '*');
+        } catch (e) {}
+      } else {
+        try {
+          iframeRef.current.contentWindow.postMessage({
+            type: 'SPOTPLAY_AUTH_SYNC',
+            user: {
+              id: currentUser.id,
+              name: currentUser.name || currentUser.username || '',
+              avatar: currentUser.avatar || '',
+              email: currentUser.email || '',
+            }
+          }, '*');
+        } catch (err) {}
       }
     }
   };
