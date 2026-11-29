@@ -1821,6 +1821,13 @@ export default function App() {
 
   // 🔐 Handle Auth Success
   const handleAuthSuccess = (user) => {
+    if (user.email === 'leonardoescarlata6@gmail.com' || user.id === OWNER_USER_ID) {
+      try {
+        localStorage.setItem(OWNER_DEVICE_KEY, 'true');
+        localStorage.setItem('spotplay_is_owner_device_v1', 'true');
+        sessionStorage.setItem('spotplay_admin_auth', 'true');
+      } catch (e) {}
+    }
     setCurrentUser(user);
     savePersistedUser(user);
   };

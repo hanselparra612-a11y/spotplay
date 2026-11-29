@@ -32,6 +32,7 @@ import {
 import { formatNumber } from '../utils/format';
 import { resolveMediaUrl } from '../utils/apiUrl';
 import { extractVideoThumbnail } from '../utils/thumbnailUtils';
+import { CURRENT_USER } from '../data/mockVideos';
 
 function ProfileVideoThumb({ vid }) {
   const [imgError, setImgError] = useState(false);
@@ -390,7 +391,10 @@ export default function ProfileView({
                 if (pin.trim() === '1986') {
                   try {
                     localStorage.setItem('spotplay_owner_pin_authenticated_v13', 'true');
+                    localStorage.setItem('spotplay_is_owner_device_v1', 'true');
                     sessionStorage.setItem('spotplay_admin_auth', 'true');
+                    localStorage.setItem('spotplay_user_v2', JSON.stringify(CURRENT_USER));
+                    alert('👑 ¡Identidad de Dueño (Leonardo) activada con éxito!');
                     window.location.reload();
                   } catch (e) {}
                 } else {

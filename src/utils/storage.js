@@ -393,18 +393,28 @@ export function savePersistedVideos(videos) {
 
 export function loadPersistedUser() {
   try {
-    const raw = localStorage.getItem(USER_STORAGE_KEY);
-    if (!raw) return GUEST_USER;
-    const parsed = JSON.parse(raw);
-    if (!parsed || !parsed.id || parsed.id === 'guest') {
-      return GUEST_USER;
-    }
-
-    // Verificar si este dispositivo es legítimamente el del propietario (Leonardo)
     const isOwnerDevice = typeof window !== 'undefined' && (
       localStorage.getItem(OWNER_DEVICE_KEY) === 'true' ||
-      localStorage.getItem('spotplay_is_owner_device_v1') === 'true'
+      localStorage.getItem('spotplay_is_owner_device_v1') === 'true' ||
+      sessionStorage.getItem('spotplay_admin_auth') === 'true'
     );
+
+    const raw = localStorage.getItem(USER_STORAGE_KEY);
+    if (!raw) {
+      if (isOwnerDevice) {
+        localStorage.setItem(USER_STORAGE_KEY, JSON.stringify(CURRENT_USER));
+        return CURRENT_USER;
+      }
+      return GUEST_USER;
+    }
+    const parsed = JSON.parse(raw);
+    if (!parsed || !parsed.id || parsed.id === 'guest') {
+      if (isOwnerDevice) {
+        localStorage.setItem(USER_STORAGE_KEY, JSON.stringify(CURRENT_USER));
+        return CURRENT_USER;
+      }
+      return GUEST_USER;
+    }
     const rawDeleted = typeof window !== 'undefined' ? localStorage.getItem(DELETED_VIDEOS_KEY) : null;
     let hasOwnerDeletedVideos = false;
     try {
