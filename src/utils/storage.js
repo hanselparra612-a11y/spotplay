@@ -4,6 +4,25 @@ import { INITIAL_VIDEOS, CURRENT_USER, SEED_CREATORS_MAP } from '../data/mockVid
 export const OWNER_USER_ID = 'user-1794726360816';
 export const OWNER_DEVICE_KEY = 'spotplay_is_owner_device_v1';
 
+export const GUEST_USER = {
+  id: 'guest',
+  name: 'Invitado',
+  username: 'invitado',
+  avatar: 'https://images.unsplash.com/photo-1535713875002-d1d0cf377fde?w=200&auto=format&fit=crop&q=80',
+  bio: 'Modo invitado. ¡Crea tu cuenta para subir videos y ganar SpotCoins!',
+  followingCount: 0,
+  followersCount: '0',
+  likesCount: '0',
+  coins: 0,
+  wallet: {
+    coins: 0,
+    totalGiftsReceivedCoins: 0,
+    adMobRewardsWatched: 0,
+    transactions: [],
+  },
+  receivedGifts: [],
+};
+
 // Purga forzada de caché para eliminar perfiles/videos de prueba antiguos y limpiar likes automáticos residuales
 const PURGE_KEY = 'spotplay_purge_v8_clean_likes_white';
 if (typeof window !== 'undefined' && localStorage.getItem(PURGE_KEY) !== 'done') {
@@ -33,28 +52,24 @@ if (typeof window !== 'undefined' && localStorage.getItem(PURGE_KEY) !== 'done')
   } catch (e) {}
 }
 
-// Purga forzada v9: Aislar sesiones de visitantes para que NUNCA hereden el perfil del dueño
-const PURGE_V9_KEY = 'spotplay_purge_v9_guest_isolation';
-if (typeof window !== 'undefined' && localStorage.getItem(PURGE_V9_KEY) !== 'done') {
+// Purga definitiva v12: Limpieza total de sesión de invitados y caché local
+const PURGE_V12_KEY = 'spotplay_purge_v12_reset_guests';
+if (typeof window !== 'undefined' && localStorage.getItem(PURGE_V12_KEY) !== 'done') {
   try {
-    const isOwnerDevice = localStorage.getItem(OWNER_DEVICE_KEY) === 'true';
-    const rawDeleted = localStorage.getItem('spotplay_deleted_video_ids_v2');
-    let hasOwnerDeletedVideos = false;
-    try {
-      hasOwnerDeletedVideos = rawDeleted && JSON.parse(rawDeleted)?.length > 0;
-    } catch {}
-
-    if (isOwnerDevice || hasOwnerDeletedVideos) {
-      // Dispositivo legítimo de Leonardo: preservar
-      localStorage.setItem(OWNER_DEVICE_KEY, 'true');
-    } else {
-      // Celular de visitante / otro usuario: forzar reinicio a Modo Invitado
+    const isOwner = localStorage.getItem(OWNER_DEVICE_KEY) === 'true' || sessionStorage.getItem('spotplay_admin_auth') === 'true';
+    if (!isOwner) {
+      // Resetear al 100% el usuario guardado a Modo Invitado
       localStorage.setItem('spotplay_user_v2', JSON.stringify(GUEST_USER));
+      localStorage.removeItem('spotplay_videos_v4');
+      localStorage.removeItem('spotplay_videos_v1');
+      localStorage.removeItem('spotplay_videos_v2');
+      localStorage.removeItem('spotplay_videos_v3');
+      localStorage.removeItem('spotplay_videos_offline_v2');
       sessionStorage.removeItem('spotplay_admin_auth');
     }
-    localStorage.setItem(PURGE_V9_KEY, 'done');
+    localStorage.setItem(PURGE_V12_KEY, 'done');
   } catch (e) {
-    console.warn('Error en purga v9:', e);
+    console.warn('Error en purga v12:', e);
   }
 }
 
@@ -357,24 +372,7 @@ export function savePersistedVideos(videos) {
   }
 }
 
-export const GUEST_USER = {
-  id: 'guest',
-  name: 'Invitado',
-  username: 'invitado',
-  avatar: 'https://images.unsplash.com/photo-1535713875002-d1d0cf377fde?w=200&auto=format&fit=crop&q=80',
-  bio: 'Modo invitado. ¡Crea tu cuenta para subir videos y ganar SpotCoins!',
-  followingCount: 0,
-  followersCount: '0',
-  likesCount: '0',
-  coins: 0,
-  wallet: {
-    coins: 0,
-    totalGiftsReceivedCoins: 0,
-    adMobRewardsWatched: 0,
-    transactions: [],
-  },
-  receivedGifts: [],
-};
+
 
 export function loadPersistedUser() {
   try {
@@ -396,12 +394,12 @@ export function loadPersistedUser() {
     const isOwnerId = parsed.id === OWNER_USER_ID || parsed.id === 'me';
 
     if (isOwnerId) {
-      if (!isOwnerDevice && !hasOwnerDeletedVideos) {
-        // Es otro celular con la sesión vieja guardada en localStorage: cambiar a Invitado
+      const isOwnerVerified = isOwnerDevice || (typeof window !== 'undefined' && sessionStorage.getItem('spotplay_admin_auth') === 'true');
+      if (!isOwnerVerified) {
+        // Si no está verificado como dueño, NUNCA heredar perfil de Leonardo en otro celular
         localStorage.setItem(USER_STORAGE_KEY, JSON.stringify(GUEST_USER));
         return GUEST_USER;
       }
-      // Es el celular real de Leonardo: marcar como verificado
       if (typeof window !== 'undefined') {
         localStorage.setItem(OWNER_DEVICE_KEY, 'true');
       }

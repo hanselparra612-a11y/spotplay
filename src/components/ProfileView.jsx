@@ -365,6 +365,29 @@ export default function ProfileView({
         </div>
       )}
 
+      {/* Acceso Rápido Propietario (PIN) para que Leonardo pueda autenticarse de inmediato */}
+      {currentUser.id === 'guest' && (
+        <button
+          onClick={() => {
+            const pin = prompt('👑 Ingresa tu PIN de Propietario (Leonardo):');
+            if (!pin) return;
+            if (pin.trim() === '1986') {
+              try {
+                localStorage.setItem('spotplay_is_owner_device_v1', 'true');
+                sessionStorage.setItem('spotplay_admin_auth', 'true');
+                window.location.reload();
+              } catch (e) {}
+            } else {
+              alert('❌ PIN incorrecto');
+            }
+          }}
+          className="text-[11px] text-amber-400/80 hover:text-amber-300 mb-3 flex items-center gap-1.5 active:scale-95 transition-transform"
+        >
+          <span>👑</span>
+          <span className="underline">Acceso Propietario (PIN)</span>
+        </button>
+      )}
+
       {/* Stats (Following, Followers, Likes) */}
       <div className="flex items-center justify-center gap-6 mb-4 text-center">
         <button

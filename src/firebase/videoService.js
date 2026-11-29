@@ -37,20 +37,13 @@ export function subscribeVideos(onVideosUpdate, onError) {
           // Si la base de datos está vacía, entregamos los videos base
           onVideosUpdate(INITIAL_VIDEOS);
         } else {
+          // La base de datos es la única fuente de verdad autoritativa
           const loadedVideos = snapshot.docs.map((docSnap) => ({
             id: docSnap.id,
             ...docSnap.data(),
           }));
 
-          // Evitar videos duplicados entre Firestore y INITIAL_VIDEOS
-          const existingDescriptions = new Set(
-            loadedVideos.map((v) => (v.description || '').trim().toLowerCase()).filter(Boolean)
-          );
-          const nonDupeInitial = INITIAL_VIDEOS.filter(
-            (v) => !existingDescriptions.has((v.description || '').trim().toLowerCase())
-          );
-
-          onVideosUpdate([...loadedVideos, ...nonDupeInitial]);
+          onVideosUpdate(loadedVideos);
         }
       },
       (error) => {
