@@ -16,8 +16,6 @@ export default function AuthModal({ isOpen, onClose, onAuthSuccess, initialRegis
   const [password, setPassword] = useState('');
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [errorMessage, setErrorMessage] = useState('');
-  const [showOwnerPin, setShowOwnerPin] = useState(false);
-  const [ownerPinInput, setOwnerPinInput] = useState('');
   const keyboardHeight = useVirtualKeyboard();
 
   if (!isOpen) return null;
@@ -46,26 +44,6 @@ export default function AuthModal({ isOpen, onClose, onAuthSuccess, initialRegis
       setErrorMessage(err.message || 'No se pudo completar la autenticación.');
     } finally {
       setIsSubmitting(false);
-    }
-  };
-
-  const handleOwnerPinLogin = () => {
-    if (ownerPinInput.trim() === '1986') {
-      try {
-        localStorage.setItem('spotplay_owner_pin_authenticated_v13', 'true');
-        sessionStorage.setItem('spotplay_admin_auth', 'true');
-        const ownerUser = {
-          ...CURRENT_USER,
-          id: 'user-1794726360816',
-        };
-        localStorage.setItem('spotplay_user_v2', JSON.stringify(ownerUser));
-        onAuthSuccess(ownerUser);
-        onClose();
-      } catch (e) {
-        console.error(e);
-      }
-    } else {
-      setErrorMessage('❌ PIN Maestro incorrecto.');
     }
   };
 
@@ -269,39 +247,8 @@ export default function AuthModal({ isOpen, onClose, onAuthSuccess, initialRegis
             )}
           </button>
 
-          {/* Acceso Rapido Propietario (Sin prompt para móvil) */}
-          <div className="pt-2 border-t border-white/10 text-center">
-            {!showOwnerPin ? (
-              <button
-                type="button"
-                onClick={() => setShowOwnerPin(true)}
-                className="text-[11px] text-amber-400/90 hover:text-amber-300 font-bold flex items-center justify-center gap-1.5 mx-auto active:scale-95 transition-transform"
-              >
-                <span>👑</span>
-                <span>¿Eres Leonardo? Acceso Propietario (PIN)</span>
-              </button>
-            ) : (
-              <div className="p-2.5 rounded-xl bg-amber-500/10 border border-amber-400/30 flex items-center gap-2 animate-in fade-in">
-                <input
-                  type="password"
-                  placeholder="PIN Maestro (1986)"
-                  value={ownerPinInput}
-                  onChange={(e) => setOwnerPinInput(e.target.value)}
-                  className="flex-1 bg-black/60 border border-amber-400/30 rounded-lg px-2.5 py-1.5 text-xs text-white focus:outline-none focus:border-amber-400"
-                />
-                <button
-                  type="button"
-                  onClick={handleOwnerPinLogin}
-                  className="px-3 py-1.5 bg-amber-400 hover:bg-amber-300 text-black font-black text-xs rounded-lg active:scale-95 transition-transform shrink-0"
-                >
-                  Entrar
-                </button>
-              </div>
-            )}
-          </div>
-
           {/* Toggle entre Iniciar sesión y Registrarse */}
-          <div className="text-center pt-2">
+          <div className="text-center pt-2 border-t border-white/10">
             <button
               type="button"
               onClick={() => setIsRegisterMode((prev) => !prev)}
