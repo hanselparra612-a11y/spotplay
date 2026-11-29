@@ -219,6 +219,7 @@ export default function App() {
   const [activePromoteVideo, setActivePromoteVideo] = useState(null);
   const [isWalletOpen, setIsWalletOpen] = useState(false);
   const [isAuthOpen, setIsAuthOpen] = useState(false);
+  const [authInitialRegister, setAuthInitialRegister] = useState(true);
   const [screenGiftAnimation, setScreenGiftAnimation] = useState(null);
   const [isStoriesOpen, setIsStoriesOpen] = useState(false);
   const [isCreateMenuOpen, setIsCreateMenuOpen] = useState(false);
@@ -1848,6 +1849,9 @@ export default function App() {
     }
     setCurrentUser(user);
     savePersistedUser(user);
+    setCurrentTab('profile');
+    setOrderToast({ message: `🎉 ¡Bienvenido a Spot Play, @${user.username}!` });
+    setTimeout(() => setOrderToast(null), 3800);
   };
 
   // 🚪 Handle Logout
@@ -2181,7 +2185,10 @@ export default function App() {
               setIsEditProfileOpen(true);
             }}
             onOpenWallet={() => setIsWalletOpen(true)}
-            onOpenAuth={() => setIsAuthOpen(true)}
+            onOpenAuth={(mode) => {
+              setAuthInitialRegister(mode !== 'login');
+              setIsAuthOpen(true);
+            }}
             onLogout={handleLogout}
             onOpenAdmin={() => setIsAdminOpen(true)}
             isMasterAdminAuthenticated={isMasterAdminAuthenticated}
@@ -2249,6 +2256,13 @@ export default function App() {
               {followToast.isFollowing ? <Check size={13} strokeWidth={3} /> : <UserCheck size={13} />}
             </div>
             <span>{followToast.message}</span>
+          </div>
+        )}
+
+        {/* 🌟 TOAST GENERAL DE NOTIFICACIONES Y BIENVENIDA */}
+        {orderToast && (
+          <div className="fixed top-12 left-1/2 -translate-x-1/2 z-50 flex items-center gap-2.5 px-4 py-2.5 bg-black/90 backdrop-blur-md border border-[#ffb800]/50 text-white rounded-full shadow-[0_10px_30px_rgba(0,0,0,0.8)] text-xs font-semibold animate-in fade-in slide-in-from-top-2 duration-200">
+            <span>{orderToast.message}</span>
           </div>
         )}
 
@@ -2498,9 +2512,11 @@ export default function App() {
         />
         {/* 🔐 Auth Modal (Login / Registro) */}
         <AuthModal
+          key={`auth-${authInitialRegister}-${isAuthOpen}`}
           isOpen={isAuthOpen}
           onClose={() => setIsAuthOpen(false)}
           onAuthSuccess={handleAuthSuccess}
+          initialRegisterMode={authInitialRegister}
         />
 
         {/* 📡 Live Studio Modal (Transmisión en Vivo) */}

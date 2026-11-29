@@ -360,7 +360,7 @@ export default function ProfileView({
       {currentUser.id === 'guest' && (
         <div className="w-full max-w-xs mb-4 space-y-2.5 animate-in fade-in zoom-in-95 duration-200">
           <div
-            onClick={onOpenAuth}
+            onClick={() => onOpenAuth && onOpenAuth('register')}
             className="w-full p-3.5 rounded-2xl bg-gradient-to-r from-[#ffb800] via-[#ffa000] to-[#ff8800] text-black flex items-center justify-between cursor-pointer active:scale-95 transition-all shadow-[0_0_30px_rgba(255,184,0,0.4)] hover:brightness-105"
           >
             <div className="flex items-center gap-2.5">
@@ -378,8 +378,8 @@ export default function ProfileView({
           </div>
 
           <button
-            onClick={onOpenAuth}
-            className="w-full py-2.5 rounded-xl bg-white/10 hover:bg-white/15 text-white text-xs font-bold active:scale-95 transition-all border border-white/10 shadow-sm"
+            onClick={() => onOpenAuth && onOpenAuth('login')}
+            className="w-full py-2.5 rounded-xl bg-white/10 hover:bg-white/15 text-white text-xs font-bold active:scale-95 transition-all border border-white/10 shadow-sm cursor-pointer"
           >
             Iniciar Sesión
           </button>

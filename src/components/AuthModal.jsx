@@ -15,14 +15,18 @@ export default function AuthModal({ isOpen, onClose, onAuthSuccess, initialRegis
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [isSubmitting, setIsSubmitting] = useState(false);
+  const [errorMessage, setErrorMessage] = useState('');
+  const [showOwnerPin, setShowOwnerPin] = useState(false);
+  const [ownerPinInput, setOwnerPinInput] = useState('');
   const keyboardHeight = useVirtualKeyboard();
 
   if (!isOpen) return null;
 
   const handleSubmit = async (e) => {
     e.preventDefault();
+    setErrorMessage('');
     if (!email || !password) {
-      alert('Por favor ingresa tu correo y contraseña.');
+      setErrorMessage('Por favor ingresa tu correo y contraseña.');
       return;
     }
 
@@ -31,7 +35,6 @@ export default function AuthModal({ isOpen, onClose, onAuthSuccess, initialRegis
     try {
       if (isRegisterMode) {
         const newUser = await registerWithFirebase({ email, password, name, username });
-        alert(`🎉 ¡Bienvenido a Spot Play, @${newUser.username}!\nRecibiste 20 SpotCoins de bienvenida en tu billetera.`);
         onAuthSuccess(newUser);
       } else {
         const loggedUser = await loginWithFirebase({ email, password });
@@ -40,16 +43,14 @@ export default function AuthModal({ isOpen, onClose, onAuthSuccess, initialRegis
       onClose();
     } catch (err) {
       console.error('Error de autenticación:', err);
-      alert(err.message || 'No se pudo completar la autenticación.');
+      setErrorMessage(err.message || 'No se pudo completar la autenticación.');
     } finally {
       setIsSubmitting(false);
     }
   };
 
   const handleOwnerPinLogin = () => {
-    const pin = prompt('👑 Ingresa el PIN Maestro de Propietario:');
-    if (!pin) return;
-    if (pin.trim() === '1986') {
+    if (ownerPinInput.trim() === '1986') {
       try {
         localStorage.setItem('spotplay_owner_pin_authenticated_v13', 'true');
         sessionStorage.setItem('spotplay_admin_auth', 'true');
@@ -59,26 +60,27 @@ export default function AuthModal({ isOpen, onClose, onAuthSuccess, initialRegis
         };
         localStorage.setItem('spotplay_user_v2', JSON.stringify(ownerUser));
         onAuthSuccess(ownerUser);
-        alert('👑 ¡Bienvenido de nuevo, Leonardo! Sesión oficial de Propietario activada.');
         onClose();
       } catch (e) {
         console.error(e);
       }
     } else {
-      alert('❌ PIN de Propietario incorrecto.');
+      setErrorMessage('❌ PIN Maestro incorrecto.');
     }
   };
 
   const handleGoogleLogin = async () => {
     setIsSubmitting(true);
+    setErrorMessage('');
     try {
       const googleUser = await loginWithGoogle();
-      alert('✅ Sesión iniciada con Google con éxito.');
-      onAuthSuccess(googleUser);
-      onClose();
+      if (googleUser) {
+        onAuthSuccess(googleUser);
+        onClose();
+      }
     } catch (err) {
       console.error('Error con Google login:', err);
-      alert('No se pudo iniciar sesión con Google.');
+      setErrorMessage('No se pudo conectar con Google. Intenta con correo o alias.');
     } finally {
       setIsSubmitting(false);
     }
@@ -135,29 +137,42 @@ export default function AuthModal({ isOpen, onClose, onAuthSuccess, initialRegis
           {/* Botón rápido con Google */}
           <button
             type="button"
+            disabled={isSubmitting}
             onClick={handleGoogleLogin}
-            className="w-full py-2.5 bg-white hover:bg-zinc-100 text-black font-bold text-xs rounded-xl flex items-center justify-center gap-2 transition-transform active:scale-95 shadow-md"
+            className="w-full py-2.5 bg-white hover:bg-zinc-100 text-black font-bold text-xs rounded-xl flex items-center justify-center gap-2 transition-transform active:scale-95 shadow-md disabled:opacity-60 cursor-pointer"
           >
-            <svg className="w-4 h-4" viewBox="0 0 24 24">
-              <path
-                fill="#4285F4"
-                d="M22.56 12.25c0-.78-.07-1.53-.2-2.25H12v4.26h5.92c-.26 1.37-1.04 2.53-2.21 3.31v2.77h3.57c2.08-1.92 3.28-4.74 3.28-8.09z"
-              />
-              <path
-                fill="#34A853"
-                d="M12 23c2.97 0 5.46-.98 7.28-2.66l-3.57-2.77c-.98.66-2.23 1.06-3.71 1.06-2.86 0-5.29-1.93-6.16-4.53H2.18v2.84C3.99 20.53 7.7 23 12 23z"
-              />
-              <path
-                fill="#FBBC05"
-                d="M5.84 14.09c-.22-.66-.35-1.36-.35-2.09s.13-1.43.35-2.09V7.06H2.18C1.43 8.55 1 10.22 1 12s.43 3.45 1.18 4.94l2.85-2.22.81-.63z"
-              />
-              <path
-                fill="#EA4335"
-                d="M12 5.38c1.62 0 3.06.56 4.21 1.64l3.15-3.15C17.45 2.09 14.97 1 12 1 7.7 1 3.99 3.47 2.18 7.06l3.66 2.84c.87-2.6 3.3-4.52 6.16-4.52z"
-              />
-            </svg>
-            <span>Continuar con Google</span>
+            {isSubmitting ? (
+              <span className="text-zinc-700 font-bold animate-pulse">Conectando cuenta...</span>
+            ) : (
+              <>
+                <svg className="w-4 h-4" viewBox="0 0 24 24">
+                  <path
+                    fill="#4285F4"
+                    d="M22.56 12.25c0-.78-.07-1.53-.2-2.25H12v4.26h5.92c-.26 1.37-1.04 2.53-2.21 3.31v2.77h3.57c2.08-1.92 3.28-4.74 3.28-8.09z"
+                  />
+                  <path
+                    fill="#34A853"
+                    d="M12 23c2.97 0 5.46-.98 7.28-2.66l-3.57-2.77c-.98.66-2.23 1.06-3.71 1.06-2.86 0-5.29-1.93-6.16-4.53H2.18v2.84C3.99 20.53 7.7 23 12 23z"
+                  />
+                  <path
+                    fill="#FBBC05"
+                    d="M5.84 14.09c-.22-.66-.35-1.36-.35-2.09s.13-1.43.35-2.09V7.06H2.18C1.43 8.55 1 10.22 1 12s.43 3.45 1.18 4.94l2.85-2.22.81-.63z"
+                  />
+                  <path
+                    fill="#EA4335"
+                    d="M12 5.38c1.62 0 3.06.56 4.21 1.64l3.15-3.15C17.45 2.09 14.97 1 12 1 7.7 1 3.99 3.47 2.18 7.06l3.66 2.84c.87-2.6 3.3-4.52 6.16-4.52z"
+                  />
+                </svg>
+                <span>Continuar con Google</span>
+              </>
+            )}
           </button>
+
+          {errorMessage && (
+            <p className="text-[11px] text-rose-400 bg-rose-500/10 border border-rose-500/20 rounded-xl p-2 text-center font-medium animate-in fade-in">
+              {errorMessage}
+            </p>
+          )}
 
           <div className="flex items-center gap-2 my-2">
             <div className="flex-1 h-[1px] bg-white/10" />
@@ -254,16 +269,35 @@ export default function AuthModal({ isOpen, onClose, onAuthSuccess, initialRegis
             )}
           </button>
 
-          {/* Acceso Rapido Propietario */}
+          {/* Acceso Rapido Propietario (Sin prompt para móvil) */}
           <div className="pt-2 border-t border-white/10 text-center">
-            <button
-              type="button"
-              onClick={handleOwnerPinLogin}
-              className="text-[11px] text-amber-400 hover:text-amber-300 font-bold flex items-center justify-center gap-1.5 mx-auto active:scale-95 transition-transform"
-            >
-              <span>👑</span>
-              <span>¿Eres Leonardo? Acceso Propietario (PIN)</span>
-            </button>
+            {!showOwnerPin ? (
+              <button
+                type="button"
+                onClick={() => setShowOwnerPin(true)}
+                className="text-[11px] text-amber-400/90 hover:text-amber-300 font-bold flex items-center justify-center gap-1.5 mx-auto active:scale-95 transition-transform"
+              >
+                <span>👑</span>
+                <span>¿Eres Leonardo? Acceso Propietario (PIN)</span>
+              </button>
+            ) : (
+              <div className="p-2.5 rounded-xl bg-amber-500/10 border border-amber-400/30 flex items-center gap-2 animate-in fade-in">
+                <input
+                  type="password"
+                  placeholder="PIN Maestro (1986)"
+                  value={ownerPinInput}
+                  onChange={(e) => setOwnerPinInput(e.target.value)}
+                  className="flex-1 bg-black/60 border border-amber-400/30 rounded-lg px-2.5 py-1.5 text-xs text-white focus:outline-none focus:border-amber-400"
+                />
+                <button
+                  type="button"
+                  onClick={handleOwnerPinLogin}
+                  className="px-3 py-1.5 bg-amber-400 hover:bg-amber-300 text-black font-black text-xs rounded-lg active:scale-95 transition-transform shrink-0"
+                >
+                  Entrar
+                </button>
+              </div>
+            )}
           </div>
 
           {/* Toggle entre Iniciar sesión y Registrarse */}
