@@ -148,7 +148,7 @@ export default function EditVideoModal({
         id: video.product?.id || ('prod-' + Date.now()),
         name: productName.trim(),
         price: Number(productPrice.toString().replace(/[^0-9]/g, '')) || 0,
-        whatsapp: normalizeWhatsAppNumber(productWhatsApp.trim() || '573128525929'),
+        whatsapp: normalizeWhatsAppNumber(productWhatsApp.trim() || ''),
         telegram: normalizeTelegramUser(productTelegram.trim() || ''),
         primaryChat: productPrimaryChat || 'whatsapp',
       } : null,

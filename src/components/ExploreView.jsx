@@ -330,7 +330,7 @@ export default function ExploreView({
                       type="button"
                       onClick={(e) => {
                         e.stopPropagation();
-                        const rawWa = video.product?.whatsapp || video.author?.whatsapp || '573128525929';
+                        const rawWa = video.product?.whatsapp || video.author?.whatsapp || '';
                         const cleanWa = normalizeWhatsAppNumber(rawWa);
                         const rawTg = video.product?.telegram || video.author?.telegram || '';
                         const cleanTg = normalizeTelegramUser(rawTg);
@@ -587,7 +587,7 @@ export default function ExploreView({
                       type="button"
                       onClick={(e) => {
                         e.stopPropagation();
-                        const rawWa = video.product?.whatsapp || video.author?.whatsapp || '573128525929';
+                        const rawWa = video.product?.whatsapp || video.author?.whatsapp || '';
                         const cleanWa = normalizeWhatsAppNumber(rawWa);
                         const rawTg = video.product?.telegram || video.author?.telegram || '';
                         const cleanTg = normalizeTelegramUser(rawTg);

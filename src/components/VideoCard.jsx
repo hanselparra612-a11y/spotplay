@@ -546,7 +546,7 @@ function VideoCard({
 
         {/* 🛍️ CÁPSULA COMERCIAL DE PRODUCTO (VIDEO COMMERCE ESTILO TIKTOK SHOP) */}
         {video.product && (() => {
-          const rawWa = video.product.whatsapp || authorObj?.whatsapp || (isOwnVideo && currentUser?.whatsapp) || '573128525929';
+          const rawWa = video.product.whatsapp || authorObj?.whatsapp || (isOwnVideo && currentUser?.whatsapp) || '';
           const cleanWa = normalizeWhatsAppNumber(rawWa);
           const rawTg = video.product.telegram || authorObj?.telegram || (isOwnVideo && currentUser?.telegram) || '';
           const cleanTg = normalizeTelegramUser(rawTg);
@@ -883,7 +883,7 @@ function VideoCard({
 
       {/* 🛍️ Modal Selección de Chat de Pedido (WhatsApp / Telegram) */}
       {showMultiChatModal && video.product && (() => {
-        const rawWa = video.product.whatsapp || authorObj?.whatsapp || (isOwnVideo && currentUser?.whatsapp) || '573128525929';
+        const rawWa = video.product.whatsapp || authorObj?.whatsapp || (isOwnVideo && currentUser?.whatsapp) || '';
         const cleanWa = normalizeWhatsAppNumber(rawWa);
         const rawTg = video.product.telegram || authorObj?.telegram || (isOwnVideo && currentUser?.telegram) || '';
         const cleanTg = normalizeTelegramUser(rawTg);

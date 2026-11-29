@@ -9,7 +9,7 @@ export default function EditProfileModal({ isOpen, onClose, currentUser, onSave 
   const [username, setUsername] = useState(currentUser.username || '');
   const [bio, setBio] = useState(currentUser.bio || '');
   const [avatar, setAvatar] = useState(currentUser.avatar || '');
-  const [whatsapp, setWhatsapp] = useState(currentUser.whatsapp || '3128525929');
+  const [whatsapp, setWhatsapp] = useState(currentUser.whatsapp ? currentUser.whatsapp.replace(/^57/, '') : '');
   const [telegram, setTelegram] = useState(currentUser.telegram || '');
   const [primaryChat, setPrimaryChat] = useState(currentUser.primaryChat || 'whatsapp');
   const [showUrlInput, setShowUrlInput] = useState(false);
@@ -69,7 +69,7 @@ export default function EditProfileModal({ isOpen, onClose, currentUser, onSave 
       username: username.replace(/^@/, '').trim(),
       bio,
       avatar,
-      whatsapp: normalizeWhatsAppNumber(whatsapp),
+      whatsapp: whatsapp.trim() ? normalizeWhatsAppNumber(whatsapp) : '',
       telegram: normalizeTelegramUser(telegram),
       primaryChat: primaryChat || 'whatsapp',
     });
@@ -273,7 +273,7 @@ export default function EditProfileModal({ isOpen, onClose, currentUser, onSave 
                   type="tel"
                   value={whatsapp.replace(/^57/, '')}
                   onChange={(e) => setWhatsapp(e.target.value)}
-                  placeholder="Ej. 3128525929"
+                  placeholder="Ej. 3001234567"
                   className="w-full bg-[#202126] border border-white/10 rounded-xl pl-11 pr-3 py-2 text-white focus:outline-none focus:border-emerald-400 text-xs font-mono font-bold"
                 />
               </div>

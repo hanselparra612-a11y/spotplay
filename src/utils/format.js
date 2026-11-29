@@ -30,11 +30,9 @@ export function formatTime(seconds) {
 }
 
 export function normalizeWhatsAppNumber(rawPhone) {
-  if (!rawPhone) return '573128525929';
+  if (!rawPhone) return '';
   let cleaned = String(rawPhone).replace(/[^0-9]/g, '');
-  if (!cleaned || cleaned === '573105558899' || cleaned === '3105558899') {
-    return '573128525929';
-  }
+  if (!cleaned) return '';
   // Si tiene 10 dígitos (ej. 3128525929 de Colombia), anteponer el código de país 57
   if (cleaned.length === 10 && cleaned.startsWith('3')) {
     cleaned = '57' + cleaned;
