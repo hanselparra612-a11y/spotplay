@@ -8,6 +8,7 @@ import {
   subscribeLiveStreamDoc,
   joinLiveRoomAsViewer,
   leaveLiveRoom,
+  updateViewerHeartbeat,
   subscribeViewerDoc,
   sendViewerAnswer,
   addViewerCandidate,
@@ -37,7 +38,11 @@ export default function LiveViewerModal({
   const [streamEnded, setStreamEnded] = useState(false);
   const [liveDocData, setLiveDocData] = useState(null);
   const [isWebRtcConnected, setIsWebRtcConnected] = useState(false);
-  const [viewerSessionId] = useState(() => `viewer_${Date.now()}_${Math.random().toString(36).substring(2, 7)}`);
+  const [viewerSessionId] = useState(() => (
+    currentUser?.id
+      ? `viewer_${currentUser.id}`
+      : `viewer_${currentUser?.username || 'anon'}`
+  ));
 
   const remoteVideoRef = useRef(null);
   const remoteAudioRef = useRef(null);
@@ -131,17 +136,28 @@ export default function LiveViewerModal({
   const hostName = liveDocData?.hostName || liveStream?.hostName || 'Spot Play';
   const hostAvatar = liveDocData?.hostAvatar || liveStream?.hostAvatar || '/icon-512.png';
   const liveTitle = liveDocData?.title || liveStream?.title || '¡En Vivo en Spot Play! 🔴';
-  const viewers = Math.max(1, liveDocData?.viewers || liveStream?.viewers || 1);
+  const viewers = typeof liveDocData?.viewers === 'number'
+    ? liveDocData.viewers
+    : (typeof liveStream?.viewers === 'number' ? liveStream.viewers : 0);
   const previewFrame = liveDocData?.previewFrame || null;
 
   // 1. Escuchar datos en tiempo real del documento del LIVE (Preview frame, viewers, likes, estado)
   useEffect(() => {
     if (!isOpen || !hostId) return;
 
-    // Reportar entrada de espectador
-    updateLiveViewers(hostId, 1);
-
     let streamEndedDebounceTimer = null;
+
+    // Latido de presencia activo cada 8 segundos
+    const heartbeatTimer = setInterval(() => {
+      updateViewerHeartbeat(hostId, viewerSessionId);
+    }, 8000);
+
+    const handleViewerLeave = () => {
+      leaveLiveRoom(hostId, viewerSessionId);
+    };
+
+    window.addEventListener('beforeunload', handleViewerLeave);
+    window.addEventListener('pagehide', handleViewerLeave);
 
     const unsubDoc = subscribeLiveStreamDoc(hostId, (docData) => {
       if (!docData || docData.status === 'ended') {
@@ -179,12 +195,15 @@ export default function LiveViewerModal({
     });
 
     return () => {
+      clearInterval(heartbeatTimer);
+      window.removeEventListener('beforeunload', handleViewerLeave);
+      window.removeEventListener('pagehide', handleViewerLeave);
       if (streamEndedDebounceTimer) clearTimeout(streamEndedDebounceTimer);
       unsubDoc();
       unsubComments();
-      updateLiveViewers(hostId, -1);
+      leaveLiveRoom(hostId, viewerSessionId);
     };
-  }, [isOpen, hostId]);
+  }, [isOpen, hostId, viewerSessionId]);
 
   // 2. 📡 WebRTC: Conectar video y audio en tiempo real directamente desde la cámara del streamer
   useEffect(() => {

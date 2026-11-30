@@ -36,6 +36,20 @@ export const RTC_ICE_SERVERS = [
 ];
 
 /**
+ * Limpia espectadores residuales o fantasmas de transmisiones anteriores
+ */
+export async function cleanStaleLiveViewers(hostId) {
+  if (!isFirebaseConfigured || !db || !hostId) return;
+  try {
+    const viewersCol = collection(db, LIVE_COLLECTION, String(hostId), 'viewers');
+    const snap = await getDocs(viewersCol);
+    for (const d of snap.docs) {
+      await deleteDoc(d.ref).catch(() => {});
+    }
+  } catch (e) {}
+}
+
+/**
  * Instancia de forma segura un RTCIceCandidate compatible con todos los navegadores
  */
 export function createSafeIceCandidate(c) {
@@ -68,6 +82,8 @@ export async function publishLiveStream({
   if (!isFirebaseConfigured || !db || !hostId) return null;
 
   try {
+    cleanStaleLiveViewers(hostId).catch(() => {});
+
     const liveDocRef = doc(db, LIVE_COLLECTION, String(hostId));
     // Evitar guardar avatares base64 gigantes en el documento del live para máxima velocidad
     const safeAvatar = (typeof hostAvatar === 'string' && hostAvatar.length < 3000)
@@ -82,7 +98,7 @@ export async function publishLiveStream({
       hostAvatar: safeAvatar,
       title: title || '¡En Vivo en Spot Play! 🔴',
       status: 'active',
-      viewers: 1,
+      viewers: 0,
       likes: 0,
       previewFrame: null,
       startedAt: serverTimestamp(),
@@ -121,6 +137,7 @@ export async function endLiveStream(hostId) {
   if (!isFirebaseConfigured || !db || !hostId) return false;
 
   try {
+    cleanStaleLiveViewers(hostId).catch(() => {});
     const liveDocRef = doc(db, LIVE_COLLECTION, String(hostId));
     await deleteDoc(liveDocRef);
     return true;
@@ -261,7 +278,34 @@ export async function incrementLiveLikes(hostId, amount = 1) {
 }
 
 /**
- * Actualiza la cantidad de espectadores activos
+ * Actualiza la cantidad exacta de espectadores activos verificados
+ */
+export async function updateLiveViewersCount(hostId, count = 0) {
+  if (!isFirebaseConfigured || !db || !hostId) return;
+  try {
+    const liveDocRef = doc(db, LIVE_COLLECTION, String(hostId));
+    await updateDoc(liveDocRef, {
+      viewers: Math.max(0, count),
+      updatedAt: serverTimestamp(),
+    });
+  } catch (err) {}
+}
+
+/**
+ * 💓 Latido de vida de un espectador activo en la sala
+ */
+export async function updateViewerHeartbeat(hostId, viewerId) {
+  if (!isFirebaseConfigured || !db || !hostId || !viewerId) return;
+  try {
+    const viewerRef = doc(db, LIVE_COLLECTION, String(hostId), 'viewers', String(viewerId));
+    await updateDoc(viewerRef, {
+      lastSeen: serverTimestamp(),
+    });
+  } catch (e) {}
+}
+
+/**
+ * Actualiza la cantidad de espectadores activos (delta)
  */
 export async function updateLiveViewers(hostId, delta = 1) {
   if (!isFirebaseConfigured || !db || !hostId) return;
@@ -311,6 +355,7 @@ export async function joinLiveRoomAsViewer(hostId, viewerId, viewerData = {}) {
     const viewerRef = doc(db, LIVE_COLLECTION, String(hostId), 'viewers', String(viewerId));
     await setDoc(viewerRef, {
       joinedAt: serverTimestamp(),
+      lastSeen: serverTimestamp(),
       ...viewerData,
     });
     return viewerRef;
@@ -339,8 +384,20 @@ export function subscribeActiveViewers(hostId, onViewersChange) {
   try {
     const viewersCol = collection(db, LIVE_COLLECTION, String(hostId), 'viewers');
     return onSnapshot(viewersCol, (snapshot) => {
+      const now = Date.now();
       const list = [];
-      snapshot.forEach((d) => list.push({ id: d.id, ...d.data() }));
+      snapshot.forEach((d) => {
+        const data = d.data();
+        const lastSeenMs = data.lastSeen?.toMillis
+          ? data.lastSeen.toMillis()
+          : (data.joinedAt?.toMillis ? data.joinedAt.toMillis() : now);
+        // Si no ha emitido señal en más de 25 segundos, se descarta y limpia
+        if (now - lastSeenMs < 25000) {
+          list.push({ id: d.id, ...data });
+        } else {
+          deleteDoc(d.ref).catch(() => {});
+        }
+      });
       onViewersChange(list);
     });
   } catch (e) {

@@ -43,6 +43,8 @@ import {
   subscribeLiveStreamDoc,
   updateLivePreviewFrame,
   subscribeActiveViewers,
+  updateLiveViewersCount,
+  leaveLiveRoom,
   sendHostOffer,
   subscribeViewerDoc,
   addHostCandidate,
@@ -63,7 +65,7 @@ export default function LiveStreamModal({
   const [facingMode, setFacingMode] = useState('user');
   const [isMuted, setIsMuted] = useState(false);
   const [viewers, setViewers] = useState(0);
-  const [peakViewers, setPeakViewers] = useState(1);
+  const [peakViewers, setPeakViewers] = useState(0);
   const [likesCount, setLikesCount] = useState(0);
   const [floatingHearts, setFloatingHearts] = useState([]);
   const [liveSeconds, setLiveSeconds] = useState(0);
@@ -220,11 +222,6 @@ export default function LiveStreamModal({
 
     const unsubDoc = subscribeLiveStreamDoc(hostId, (liveDoc) => {
       if (!liveDoc) return;
-      if (typeof liveDoc.viewers === 'number') {
-        const count = Math.max(1, liveDoc.viewers);
-        setViewers((prev) => Math.max(prev, count));
-        setPeakViewers((prev) => Math.max(prev, count));
-      }
       if (typeof liveDoc.likes === 'number') {
         setLikesCount((prev) => {
           const newLikes = liveDoc.likes;
@@ -287,9 +284,10 @@ export default function LiveStreamModal({
     // 📡 WebRTC Signaling: Conectar video y audio en vivo P2P a los espectadores a 30fps fluidos
     const unsubViewers = subscribeActiveViewers(hostId, async (viewerList) => {
       if (Array.isArray(viewerList)) {
-        const activeCount = Math.max(1, viewerList.length);
+        const activeCount = viewerList.length;
         setViewers(activeCount);
         setPeakViewers((prev) => Math.max(prev, activeCount));
+        updateLiveViewersCount(hostId, activeCount);
       }
       for (const v of viewerList) {
         const viewerId = v.id;
@@ -368,6 +366,15 @@ export default function LiveStreamModal({
 
           pc.onconnectionstatechange = () => {
             console.log(`[Host] Estado WebRTC con ${viewerId}:`, pc.connectionState);
+            if (pc.connectionState === 'disconnected' || pc.connectionState === 'failed' || pc.connectionState === 'closed') {
+              leaveLiveRoom(hostId, viewerId);
+              if (peerConnectionsRef.current[viewerId]) {
+                try {
+                  peerConnectionsRef.current[viewerId].close();
+                } catch (e) {}
+                delete peerConnectionsRef.current[viewerId];
+              }
+            }
           };
         } catch (err) {
           console.warn('Error inicializando WebRTC para espectador:', err);
@@ -656,7 +663,7 @@ export default function LiveStreamModal({
     setAdmobBonusCoins(0);
     setGiftsReceivedCount(0);
     setViewers(0);
-    setPeakViewers(1);
+    setPeakViewers(0);
     setLikesCount(0);
     setFloatingHearts([]);
     setComments([
