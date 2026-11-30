@@ -2351,6 +2351,7 @@ export default function App() {
               <div className="absolute top-[max(48px,calc(env(safe-area-inset-top,10px)+42px))] left-0 right-0 z-30 bg-black/85 backdrop-blur-xl border-b border-white/10 py-1.5 animate-in slide-in-from-top duration-200">
                 <StoriesBar
                   creators={uniqueCreators}
+                  activeLiveStreams={activeLiveStreams}
                   activeLiveMap={activeLiveMap}
                   onOpenLiveViewer={(live) => {
                     handleOpenLiveViewer(live);
