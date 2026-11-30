@@ -20,8 +20,8 @@ import { db, isFirebaseConfigured } from './config';
 const LIVE_COLLECTION = 'live_streams';
 
 /**
- * 🌐 Servidores ICE (STUN + TURN) para WebRTC de ultra-baja latencia (Sub-segundo / 30 FPS)
- * Incluye Google STUN, Cloudflare STUN y OpenRelay TURN para atravesar NAT Simétrico en redes móviles (4G/5G)
+ * 🌐 Servidores STUN públicos de ultra-baja latencia (Sub-segundo / 30 FPS)
+ * Utiliza los servidores más estables del mundo (Google, Cloudflare, Mozilla, Sipgate) con respuesta < 20ms
  */
 export const RTC_ICE_SERVERS = [
   { urls: 'stun:stun.l.google.com:19302' },
@@ -30,22 +30,8 @@ export const RTC_ICE_SERVERS = [
   { urls: 'stun:stun3.l.google.com:19302' },
   { urls: 'stun:stun4.l.google.com:19302' },
   { urls: 'stun:stun.cloudflare.com:3478' },
-  { urls: 'stun:openrelay.metered.ca:80' },
-  {
-    urls: 'turn:openrelay.metered.ca:80',
-    username: 'openrelayproject',
-    credential: 'openrelayproject',
-  },
-  {
-    urls: 'turn:openrelay.metered.ca:443',
-    username: 'openrelayproject',
-    credential: 'openrelayproject',
-  },
-  {
-    urls: 'turn:openrelay.metered.ca:443?transport=tcp',
-    username: 'openrelayproject',
-    credential: 'openrelayproject',
-  },
+  { urls: 'stun:stun.services.mozilla.com' },
+  { urls: 'stun:stun.sipgate.net:3478' },
 ];
 
 /**
@@ -383,52 +369,82 @@ export async function sendViewerAnswer(hostId, viewerId, answer) {
 }
 
 /**
- * 📡 WebRTC Signaling: Agregar candidato ICE del Host usando arrayUnion (Sanitizado y atómico)
+ * 📡 WebRTC Signaling: Agregar candidato ICE del Host usando subcolección dedicada
  */
 export async function addHostCandidate(hostId, viewerId, candidate) {
-  if (!isFirebaseConfigured || !db || !hostId || !viewerId || !candidate) return;
+  if (!isFirebaseConfigured || !db || !hostId || !viewerId || !candidate?.candidate) return;
 
   const cleanCand = {
-    candidate: candidate.candidate || '',
+    candidate: candidate.candidate,
     sdpMid: candidate.sdpMid !== undefined && candidate.sdpMid !== null ? String(candidate.sdpMid) : '',
     sdpMLineIndex: typeof candidate.sdpMLineIndex === 'number' ? candidate.sdpMLineIndex : 0,
+    createdAt: Date.now(),
   };
 
   try {
-    const viewerRef = doc(db, LIVE_COLLECTION, String(hostId), 'viewers', String(viewerId));
-    await updateDoc(viewerRef, {
-      hostCandidates: arrayUnion(cleanCand),
-    });
+    const colRef = collection(db, LIVE_COLLECTION, String(hostId), 'viewers', String(viewerId), 'hostCandidates');
+    await addDoc(colRef, cleanCand);
   } catch (e) {
-    try {
-      const viewerRef = doc(db, LIVE_COLLECTION, String(hostId), 'viewers', String(viewerId));
-      await setDoc(viewerRef, { hostCandidates: [cleanCand] }, { merge: true });
-    } catch (e2) {}
+    console.warn('Error guardando host candidate:', e);
   }
 }
 
 /**
- * 📡 WebRTC Signaling: Agregar candidato ICE del Espectador usando arrayUnion (Sanitizado y atómico)
+ * 📡 WebRTC Signaling: Agregar candidato ICE del Espectador usando subcolección dedicada
  */
 export async function addViewerCandidate(hostId, viewerId, candidate) {
-  if (!isFirebaseConfigured || !db || !hostId || !viewerId || !candidate) return;
+  if (!isFirebaseConfigured || !db || !hostId || !viewerId || !candidate?.candidate) return;
 
   const cleanCand = {
-    candidate: candidate.candidate || '',
+    candidate: candidate.candidate,
     sdpMid: candidate.sdpMid !== undefined && candidate.sdpMid !== null ? String(candidate.sdpMid) : '',
     sdpMLineIndex: typeof candidate.sdpMLineIndex === 'number' ? candidate.sdpMLineIndex : 0,
+    createdAt: Date.now(),
   };
 
   try {
-    const viewerRef = doc(db, LIVE_COLLECTION, String(hostId), 'viewers', String(viewerId));
-    await updateDoc(viewerRef, {
-      viewerCandidates: arrayUnion(cleanCand),
+    const colRef = collection(db, LIVE_COLLECTION, String(hostId), 'viewers', String(viewerId), 'viewerCandidates');
+    await addDoc(colRef, cleanCand);
+  } catch (e) {
+    console.warn('Error guardando viewer candidate:', e);
+  }
+}
+
+/**
+ * 📡 WebRTC Signaling: El espectador escucha candidatos del Host en tiempo real
+ */
+export function subscribeHostCandidates(hostId, viewerId, onCandidate) {
+  if (!isFirebaseConfigured || !db || !hostId || !viewerId) return () => {};
+  try {
+    const colRef = collection(db, LIVE_COLLECTION, String(hostId), 'viewers', String(viewerId), 'hostCandidates');
+    return onSnapshot(colRef, (snapshot) => {
+      snapshot.docChanges().forEach((change) => {
+        if (change.type === 'added') {
+          onCandidate(change.doc.data());
+        }
+      });
     });
   } catch (e) {
-    try {
-      const viewerRef = doc(db, LIVE_COLLECTION, String(hostId), 'viewers', String(viewerId));
-      await setDoc(viewerRef, { viewerCandidates: [cleanCand] }, { merge: true });
-    } catch (e2) {}
+    return () => {};
+  }
+}
+
+/**
+ * 📡 WebRTC Signaling: El Host escucha candidatos del Espectador en tiempo real
+ */
+export function subscribeViewerCandidates(hostId, viewerId, onCandidate) {
+  if (!isFirebaseConfigured || !db || !hostId || !viewerId) return () => {};
+  try {
+    const colRef = collection(db, LIVE_COLLECTION, String(hostId), 'viewers', String(viewerId), 'viewerCandidates');
+    return onSnapshot(colRef, (snapshot) => {
+      snapshot.docChanges().forEach((change) => {
+        if (change.type === 'added') {
+          onCandidate(change.doc.data());
+        }
+      });
+    });
+  } catch (e) {
+    return () => {};
   }
 }
 

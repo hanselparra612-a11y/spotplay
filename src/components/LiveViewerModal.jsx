@@ -11,6 +11,7 @@ import {
   subscribeViewerDoc,
   sendViewerAnswer,
   addViewerCandidate,
+  subscribeHostCandidates,
   RTC_ICE_SERVERS,
   createSafeIceCandidate,
 } from '../firebase/liveStreamService';
@@ -32,7 +33,7 @@ export default function LiveViewerModal({
   const [likesCount, setLikesCount] = useState(liveStream?.likes || 0);
   const [floatingHearts, setFloatingHearts] = useState([]);
   const [isGiftsOpen, setIsGiftsOpen] = useState(false);
-  const [isMuted, setIsMuted] = useState(true);
+  const [isMuted, setIsMuted] = useState(false);
   const [streamEnded, setStreamEnded] = useState(false);
   const [liveDocData, setLiveDocData] = useState(null);
   const [isWebRtcConnected, setIsWebRtcConnected] = useState(false);
@@ -115,12 +116,6 @@ export default function LiveViewerModal({
         });
         peerConnectionRef.current = pc;
 
-        // Añadir transceivers para recepción inmediata de video y audio
-        try {
-          pc.addTransceiver('video', { direction: 'recvonly' });
-          pc.addTransceiver('audio', { direction: 'recvonly' });
-        } catch (eTrans) {}
-
         // Cuando llega una pista de audio o video remota desde la cámara del creador
         pc.ontrack = (event) => {
           if (event.streams && event.streams[0]) {
@@ -137,7 +132,16 @@ export default function LiveViewerModal({
               remoteVideoRef.current.srcObject = remoteStreamRef.current;
             }
             remoteVideoRef.current.muted = isMuted;
-            remoteVideoRef.current.play().catch(() => {});
+            remoteVideoRef.current.play().then(() => {
+              setIsWebRtcConnected(true);
+            }).catch((err) => {
+              console.warn('Play con audio falló, intentando silenciado:', err);
+              if (remoteVideoRef.current) {
+                remoteVideoRef.current.muted = true;
+                setIsMuted(true);
+                remoteVideoRef.current.play().then(() => setIsWebRtcConnected(true)).catch(() => {});
+              }
+            });
           }
 
           setIsWebRtcConnected(true);
@@ -162,10 +166,23 @@ export default function LiveViewerModal({
           }
         };
 
-        const processedHostCandidates = new Set();
+        let isOfferSet = false;
         const pendingHostCandidates = [];
 
-        // Escuchar documento del espectador para recibir la oferta y candidatos del host
+        // Escuchar candidatos ICE del Host mediante subcolección dedicada (sin límites ni colisiones)
+        const unsubHostCand = subscribeHostCandidates(hostId, viewerSessionId, async (candData) => {
+          const safeCand = createSafeIceCandidate(candData);
+          if (!safeCand) return;
+          if (isOfferSet && pc.remoteDescription) {
+            try {
+              await pc.addIceCandidate(safeCand);
+            } catch (e) {}
+          } else {
+            pendingHostCandidates.push(safeCand);
+          }
+        });
+
+        // Escuchar documento del espectador para recibir la oferta SDP del host
         unsubDoc = subscribeViewerDoc(hostId, viewerSessionId, async (data) => {
           if (!data || !pc) return;
 
@@ -174,6 +191,7 @@ export default function LiveViewerModal({
             offerProcessed = true;
             try {
               await pc.setRemoteDescription(new RTCSessionDescription(data.offer));
+              isOfferSet = true;
               const answer = await pc.createAnswer();
               await pc.setLocalDescription(answer);
 
@@ -184,35 +202,13 @@ export default function LiveViewerModal({
 
               // Aplicar candidatos que hayan llegado antes de la oferta
               for (const c of pendingHostCandidates) {
-                const safeCand = createSafeIceCandidate(c);
-                if (safeCand) {
-                  try {
-                    await pc.addIceCandidate(safeCand);
-                  } catch (e) {}
-                }
+                try {
+                  await pc.addIceCandidate(c);
+                } catch (e) {}
               }
               pendingHostCandidates.length = 0;
             } catch (e) {
               console.warn('Error en respuesta WebRTC de espectador:', e);
-            }
-          }
-
-          // 2. Procesar candidatos ICE del host en tiempo real
-          if (Array.isArray(data.hostCandidates)) {
-            for (const c of data.hostCandidates) {
-              if (c && c.candidate && !processedHostCandidates.has(c.candidate)) {
-                processedHostCandidates.add(c.candidate);
-                const safeCand = createSafeIceCandidate(c);
-                if (safeCand) {
-                  if (pc.remoteDescription) {
-                    try {
-                      await pc.addIceCandidate(safeCand);
-                    } catch (eCand) {}
-                  } else {
-                    pendingHostCandidates.push(c);
-                  }
-                }
-              }
             }
           }
         });
@@ -225,6 +221,7 @@ export default function LiveViewerModal({
 
     return () => {
       unsubDoc();
+      if (typeof unsubHostCand === 'function') unsubHostCand();
       leaveLiveRoom(hostId, viewerSessionId);
       if (pc) {
         try {

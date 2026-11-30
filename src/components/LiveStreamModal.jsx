@@ -44,6 +44,7 @@ import {
   sendHostOffer,
   subscribeViewerDoc,
   addHostCandidate,
+  subscribeViewerCandidates,
   keepLiveHeartbeat,
   RTC_ICE_SERVERS,
   createSafeIceCandidate,
@@ -209,10 +210,23 @@ export default function LiveStreamModal({
             }
           };
 
-          const processedViewerCandidates = new Set();
+          let isRemoteAnswerSet = false;
           const pendingViewerCandidates = [];
 
-          // Escuchar respuesta y candidatos del espectador
+          // Escuchar candidatos ICE del espectador mediante subcolección dedicada (sin colisiones)
+          const unsubViewerCandidates = subscribeViewerCandidates(hostId, viewerId, async (candData) => {
+            const safeCand = createSafeIceCandidate(candData);
+            if (!safeCand) return;
+            if (isRemoteAnswerSet && pc.remoteDescription) {
+              try {
+                await pc.addIceCandidate(safeCand);
+              } catch (e) {}
+            } else {
+              pendingViewerCandidates.push(safeCand);
+            }
+          });
+
+          // Escuchar respuesta SDP del espectador
           const unsubViewerDoc = subscribeViewerDoc(hostId, viewerId, async (data) => {
             if (!data) return;
 
@@ -220,38 +234,17 @@ export default function LiveStreamModal({
             if (data.answer && pc.signalingState === 'have-local-offer') {
               try {
                 await pc.setRemoteDescription(new RTCSessionDescription(data.answer));
+                isRemoteAnswerSet = true;
 
                 // Aplicar candidatos que hayan llegado antes del answer
                 for (const c of pendingViewerCandidates) {
-                  const safeCand = createSafeIceCandidate(c);
-                  if (safeCand) {
-                    try {
-                      await pc.addIceCandidate(safeCand);
-                    } catch (e) {}
-                  }
+                  try {
+                    await pc.addIceCandidate(c);
+                  } catch (e) {}
                 }
                 pendingViewerCandidates.length = 0;
               } catch (err) {
                 console.warn('Error aplicando respuesta de espectador:', err);
-              }
-            }
-
-            // 2. Candidatos ICE del espectador
-            if (Array.isArray(data.viewerCandidates)) {
-              for (const c of data.viewerCandidates) {
-                if (c && c.candidate && !processedViewerCandidates.has(c.candidate)) {
-                  processedViewerCandidates.add(c.candidate);
-                  const safeCand = createSafeIceCandidate(c);
-                  if (safeCand) {
-                    if (pc.remoteDescription) {
-                      try {
-                        await pc.addIceCandidate(safeCand);
-                      } catch (eCand) {}
-                    } else {
-                      pendingViewerCandidates.push(c);
-                    }
-                  }
-                }
               }
             }
           });
@@ -266,13 +259,7 @@ export default function LiveStreamModal({
           });
 
           pc.onconnectionstatechange = () => {
-            if (pc.connectionState === 'disconnected' || pc.connectionState === 'failed' || pc.connectionState === 'closed') {
-              try {
-                unsubViewerDoc();
-                pc.close();
-              } catch (e) {}
-              delete peerConnectionsRef.current[viewerId];
-            }
+            console.log(`[Host] Estado WebRTC con ${viewerId}:`, pc.connectionState);
           };
         } catch (err) {
           console.warn('Error inicializando WebRTC para espectador:', err);
