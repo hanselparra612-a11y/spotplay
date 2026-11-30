@@ -69,12 +69,17 @@ export async function publishLiveStream({
 
   try {
     const liveDocRef = doc(db, LIVE_COLLECTION, String(hostId));
+    // Evitar guardar avatares base64 gigantes en el documento del live para máxima velocidad
+    const safeAvatar = (typeof hostAvatar === 'string' && hostAvatar.length < 3000)
+      ? hostAvatar
+      : '/icon-512.png';
+
     const liveData = {
       id: String(hostId),
       hostId: String(hostId),
-      hostUsername: hostUsername || 'creador',
-      hostName: hostName || 'Creador Spot Play',
-      hostAvatar: hostAvatar || '/icon-512.png',
+      hostUsername: hostUsername || 'spot play',
+      hostName: hostName || 'Spot play',
+      hostAvatar: safeAvatar,
       title: title || '¡En Vivo en Spot Play! 🔴',
       status: 'active',
       viewers: 1,

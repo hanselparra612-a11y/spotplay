@@ -328,16 +328,14 @@ export default function LiveStreamModal({
       keepLiveHeartbeat(hostId);
     }, 15000);
 
-    // 🛡️ Limpieza inmediata si el streamer cierra la ventana o sale del navegador
+    // 🛡️ Limpieza si el streamer cierra explícitamente la pestaña
     const handleBrowserLeave = () => {
       endLiveStream(hostId);
     };
     window.addEventListener('beforeunload', handleBrowserLeave);
-    window.addEventListener('pagehide', handleBrowserLeave);
 
     return () => {
       window.removeEventListener('beforeunload', handleBrowserLeave);
-      window.removeEventListener('pagehide', handleBrowserLeave);
       clearTimeout(timer1);
       clearTimeout(timer2);
       clearInterval(frameInterval);

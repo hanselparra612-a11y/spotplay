@@ -2390,6 +2390,20 @@ export default function App() {
               </div>
             )}
 
+            {/* 🔴 PÍLDORA FLOTANTE DE EN VIVO ACTIVO (Estilo TikTok / Instagram Live) */}
+            {activeLiveStreams && activeLiveStreams.length > 0 && !activeWatchingLive && !isLiveStudioOpen && currentTab === 'feed' && !isStoriesOpen && (
+              <div className="absolute top-[max(48px,calc(env(safe-area-inset-top,10px)+42px))] left-1/2 -translate-x-1/2 z-30 pointer-events-auto animate-in slide-in-from-top-3 duration-300">
+                <button
+                  type="button"
+                  onClick={() => handleOpenLiveViewer(activeLiveStreams[0])}
+                  className="px-3.5 py-1.5 rounded-full bg-gradient-to-r from-red-600 via-pink-600 to-amber-500 hover:scale-105 text-white font-black text-[11px] flex items-center gap-2 shadow-[0_0_20px_rgba(239,68,68,0.9)] border border-white/30 active:scale-95 transition-all cursor-pointer animate-pulse"
+                >
+                  <span className="w-2 h-2 rounded-full bg-white animate-ping" />
+                  <span>🔴 @{activeLiveStreams[0].hostUsername || 'spot play'} EN VIVO • Tocar para ver</span>
+                </button>
+              </div>
+            )}
+
             {/* Vertical Video Scroll Container */}
             <div
               ref={containerRef}
