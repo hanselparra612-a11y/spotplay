@@ -31,7 +31,9 @@ import ReportModal from './components/ReportModal';
 const CameraRecorder = lazy(() => import('./components/CameraRecorder'));
 const VitrinaView = lazy(() => import('./components/VitrinaView'));
 const LiveStreamModal = lazy(() => import('./components/LiveStreamModal'));
+const LiveViewerModal = lazy(() => import('./components/LiveViewerModal'));
 const AdminMasterDashboard = lazy(() => import('./components/AdminMasterDashboard'));
+import { subscribeActiveLiveStreams } from './firebase/liveStreamService';
 import { SEED_CREATORS_MAP, CURRENT_USER } from './data/mockVideos';
 import { getApiUrl } from './utils/apiUrl';
 import {
@@ -231,6 +233,51 @@ export default function App() {
   const [isStoriesOpen, setIsStoriesOpen] = useState(false);
   const [isCreateMenuOpen, setIsCreateMenuOpen] = useState(false);
   const [isLiveStudioOpen, setIsLiveStudioOpen] = useState(false);
+  // 🔴 Transmisiones en vivo activas en la comunidad
+  const [activeLiveStreams, setActiveLiveStreams] = useState([]);
+  const [activeWatchingLive, setActiveWatchingLive] = useState(null);
+
+  const activeLiveMap = useMemo(() => {
+    const map = {};
+    (activeLiveStreams || []).forEach((live) => {
+      if (live.hostId) map[String(live.hostId)] = live;
+      if (live.hostUsername) {
+        const u = live.hostUsername.toLowerCase();
+        map[u] = live;
+        map['@' + u] = live;
+      }
+      if (
+        live.hostId === 'user-1794726360816' ||
+        live.hostId === 'me' ||
+        live.hostUsername?.toLowerCase() === 'spot play' ||
+        live.hostUsername?.toLowerCase() === 'spotplay' ||
+        live.hostUsername?.toLowerCase() === 'leonardo'
+      ) {
+        map['user-1794726360816'] = live;
+        map['me'] = live;
+        map['spot play'] = live;
+        map['@spot play'] = live;
+        map['spotplay'] = live;
+        map['@spotplay'] = live;
+        map['leonardo'] = live;
+        map['@leonardo'] = live;
+      }
+    });
+    return map;
+  }, [activeLiveStreams]);
+
+  const handleOpenLiveViewer = useCallback((liveOrCreator) => {
+    if (!liveOrCreator) return;
+    let target = liveOrCreator;
+    if (typeof liveOrCreator === 'string') {
+      target = activeLiveMap[liveOrCreator.toLowerCase()] || activeLiveMap[liveOrCreator];
+    } else if (liveOrCreator.id && !liveOrCreator.status) {
+      target = activeLiveMap[liveOrCreator.id] || (liveOrCreator.username && activeLiveMap[liveOrCreator.username.toLowerCase()]);
+    }
+    if (target) {
+      setActiveWatchingLive(target);
+    }
+  }, [activeLiveMap]);
   const [isShareAppModalOpen, setIsShareAppModalOpen] = useState(false);
   const [isAdminOpen, setIsAdminOpen] = useState(false);
   const [isAdMobRewardedOpen, setIsAdMobRewardedOpen] = useState(false);
@@ -770,6 +817,16 @@ export default function App() {
 
     return () => {
       if (typeof unsubDeleted === 'function') unsubDeleted();
+    };
+  }, []);
+
+  // 📡 Escuchar en tiempo real transmisiones en vivo (LIVE) activas en toda la app
+  useEffect(() => {
+    const unsubLive = subscribeActiveLiveStreams((lives) => {
+      setActiveLiveStreams(lives || []);
+    });
+    return () => {
+      if (typeof unsubLive === 'function') unsubLive();
     };
   }, []);
 
@@ -2251,6 +2308,8 @@ export default function App() {
             onOpenAdmin={handleRequestMasterAccess}
             onRequestMasterAccess={handleRequestMasterAccess}
             followingCount={uniqueCreators.filter((c) => c.isFollowing).length}
+            activeLiveStreams={activeLiveStreams}
+            onOpenLiveViewer={handleOpenLiveViewer}
             onLogoClick={() => {
               // Tocar el logo re-baraja aleatoriamente el feed y sube al primer video sorpresa
               handleShuffleFeed();
@@ -2262,6 +2321,11 @@ export default function App() {
               <div className="absolute top-[max(48px,calc(env(safe-area-inset-top,10px)+42px))] left-0 right-0 z-30 bg-black/85 backdrop-blur-xl border-b border-white/10 py-1.5 animate-in slide-in-from-top duration-200">
                 <StoriesBar
                   creators={uniqueCreators}
+                  activeLiveMap={activeLiveMap}
+                  onOpenLiveViewer={(live) => {
+                    handleOpenLiveViewer(live);
+                    setIsStoriesOpen(false);
+                  }}
                   onSelectCreator={(creator) => {
                     handleOpenCreatorOrMyProfile(creator);
                     setIsStoriesOpen(false);
@@ -2337,6 +2401,8 @@ export default function App() {
                       onOpenDirectChat={(creator) => setActiveChatPartner(creator)}
                       currentUserId={currentUser.id}
                       onOpenReport={handleOpenReport}
+                      activeLiveMap={activeLiveMap}
+                      onOpenLiveViewer={handleOpenLiveViewer}
                     />
                   </div>
                 ))
@@ -2672,6 +2738,8 @@ export default function App() {
               setActiveChatPartner(creator);
             }}
             onOpenReport={handleOpenReport}
+            activeLiveMap={activeLiveMap}
+            onOpenLiveViewer={handleOpenLiveViewer}
           />
         )}
 
@@ -2780,6 +2848,31 @@ export default function App() {
               currentUser={currentUser}
               onClose={() => setIsLiveStudioOpen(false)}
               onFinishLive={handleFinishLive}
+            />
+          </Suspense>
+        )}
+
+        {/* 🔴 Visor de Transmisión en Vivo para la Comunidad */}
+        {activeWatchingLive && (
+          <Suspense fallback={null}>
+            <LiveViewerModal
+              isOpen={Boolean(activeWatchingLive)}
+              liveStream={activeWatchingLive}
+              currentUser={currentUser}
+              onClose={() => setActiveWatchingLive(null)}
+              onFollowCreator={handleToggleFollow}
+              isFollowingCreator={Boolean(
+                (() => {
+                  const set = new Set(loadPersistedFollows());
+                  return (
+                    set.has(activeWatchingLive.hostId) ||
+                    (activeWatchingLive.hostUsername && set.has(activeWatchingLive.hostUsername)) ||
+                    ((activeWatchingLive.hostId === 'user-1794726360816' || activeWatchingLive.hostUsername?.toLowerCase() === 'spot play' || activeWatchingLive.hostUsername?.toLowerCase() === 'leonardo') && (
+                      set.has('user-1794726360816') || set.has('spot play') || set.has('spotplay') || set.has('leonardo') || set.has('me')
+                    ))
+                  );
+                })()
+              )}
             />
           </Suspense>
         )}

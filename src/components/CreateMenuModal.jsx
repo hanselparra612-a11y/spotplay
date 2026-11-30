@@ -26,18 +26,27 @@ export default function CreateMenuModal({
 
   const numericFollowers = parseFollowers(currentUser?.followersCount);
 
-  // El dueño de Spot Play y creadores siempre tienen acceso libre para transmitir y revisar
-  const isEligibleForLive = Boolean(
-    currentUser?.isVerified ||
+  // El dueño de Spot Play y creadores con 500+ seguidores o verificados tienen acceso
+  const isOwnerUser = Boolean(
     currentUser?.id === 'me' ||
+    currentUser?.id === 'user-1794726360816' ||
     currentUser?.username?.toLowerCase() === 'leonardo' ||
-    numericFollowers >= 500 ||
-    true
+    currentUser?.username?.toLowerCase() === 'spot play'
+  );
+
+  const isEligibleForLive = Boolean(
+    isOwnerUser ||
+    currentUser?.isVerified ||
+    numericFollowers >= 500
   );
 
   const handleLiveClick = () => {
-    onClose();
-    onGoLive();
+    if (isEligibleForLive) {
+      onClose();
+      onGoLive();
+    } else {
+      setShowLiveGate(true);
+    }
   };
 
   return (
@@ -91,30 +100,19 @@ export default function CreateMenuModal({
               <button
                 onClick={() => {
                   onClose();
-                  onGoLive();
-                }}
-                className="w-full py-3 rounded-xl bg-gradient-to-r from-purple-600 via-pink-600 to-amber-500 text-white font-black text-xs uppercase tracking-wider shadow-lg active:scale-95 transition-all flex items-center justify-center gap-2 cursor-pointer"
-              >
-                <Radio size={16} className="animate-pulse" />
-                <span>Entrar a Probar Transmisión en Vivo</span>
-              </button>
-
-              <button
-                onClick={() => {
-                  onClose();
                   onUploadVideo();
                 }}
-                className="w-full py-2.5 rounded-xl bg-white/10 hover:bg-white/15 text-zinc-300 font-bold text-xs uppercase tracking-wider active:scale-95 transition-all flex items-center justify-center gap-2 cursor-pointer border border-white/10"
+                className="w-full py-3 rounded-xl bg-gradient-to-r from-[#ffb800] to-amber-600 text-black font-black text-xs uppercase tracking-wider shadow-lg active:scale-95 transition-all flex items-center justify-center gap-2 cursor-pointer"
               >
-                <Upload size={14} />
+                <Upload size={16} />
                 <span>Subir Video desde mi Galería HD</span>
               </button>
 
               <button
                 onClick={() => setShowLiveGate(false)}
-                className="text-xs text-zinc-400 hover:text-white underline pt-1 block mx-auto"
+                className="w-full py-2.5 rounded-xl bg-white/10 hover:bg-white/15 text-zinc-300 font-bold text-xs uppercase tracking-wider active:scale-95 transition-all flex items-center justify-center gap-2 cursor-pointer border border-white/10"
               >
-                ← Volver al menú
+                <span>Entendido / Volver al menú</span>
               </button>
             </div>
           </div>

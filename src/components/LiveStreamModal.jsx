@@ -33,6 +33,13 @@ import {
 } from 'lucide-react';
 import { formatNumber, formatCOP } from '../utils/format';
 import { loadPlatformSettings } from '../services/adminSettingsService';
+import {
+  publishLiveStream,
+  endLiveStream,
+  sendLiveComment,
+  subscribeLiveComments,
+  subscribeLiveStreamDoc,
+} from '../firebase/liveStreamService';
 
 export default function LiveStreamModal({
   isOpen,
@@ -92,6 +99,44 @@ export default function LiveStreamModal({
   const [showZoomToast, setShowZoomToast] = useState(null);
   const [isMirrored, setIsMirrored] = useState(true); // Efecto espejo para que derecha coincida con derecha natural
   const keyboardHeight = useVirtualKeyboard();
+
+  const hostId = currentUser?.id || 'user-1794726360816';
+
+  // Sincronizar transmisión en vivo en la nube (Firestore) para que toda la comunidad lo vea
+  useEffect(() => {
+    if (!isLiveActive) return;
+
+    publishLiveStream({
+      hostId,
+      hostUsername: currentUser?.username || 'spot play',
+      hostName: currentUser?.name || 'Spot play',
+      hostAvatar: currentUser?.avatar || '/icon-512.png',
+      title: liveTitle.trim() || '¡En Vivo en Spot Play! 🔴',
+    });
+
+    const unsubComments = subscribeLiveComments(hostId, (newComments) => {
+      if (newComments && newComments.length > 0) {
+        setComments((prev) => {
+          const existingIds = new Set(prev.map((c) => c.id).filter(Boolean));
+          const toAdd = newComments.filter((c) => !existingIds.has(c.id));
+          if (toAdd.length === 0) return prev;
+          return [...prev, ...toAdd];
+        });
+      }
+    });
+
+    const unsubDoc = subscribeLiveStreamDoc(hostId, (liveDoc) => {
+      if (liveDoc && typeof liveDoc.viewers === 'number') {
+        setViewers(Math.max(1, liveDoc.viewers));
+      }
+    });
+
+    return () => {
+      unsubComments();
+      unsubDoc();
+      endLiveStream(hostId);
+    };
+  }, [isLiveActive, hostId, currentUser, liveTitle]);
 
   const videoRef = useRef(null);
   const streamRef = useRef(null);
@@ -239,6 +284,7 @@ export default function LiveStreamModal({
 
   const handleEndLiveRequest = (reason = 'user') => {
     setFinishReason(reason);
+    endLiveStream(hostId);
     stopCamera();
     if (timerIntervalRef.current) clearInterval(timerIntervalRef.current);
     if (simulationIntervalRef.current) clearInterval(simulationIntervalRef.current);
@@ -459,13 +505,15 @@ export default function LiveStreamModal({
     e.preventDefault();
     if (!hostChatText.trim()) return;
     recordActivity();
+    const text = hostChatText.trim();
     const newComment = {
-      user: currentUser.username,
-      text: hostChatText.trim(),
-      avatar: currentUser.avatar,
+      user: currentUser?.username || 'spot play',
+      text,
+      avatar: currentUser?.avatar || '/icon-512.png',
       isHost: true,
     };
     setComments((prev) => [...prev, newComment]);
+    sendLiveComment(hostId, newComment);
     setHostChatText('');
   };
 

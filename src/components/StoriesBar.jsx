@@ -1,18 +1,56 @@
 import React from 'react';
 
-export default function StoriesBar({ creators = [], onSelectCreator }) {
+export default function StoriesBar({
+  creators = [],
+  activeLiveMap = {},
+  onSelectCreator,
+  onOpenLiveViewer,
+}) {
   return (
     <div className="w-full px-3 py-1 flex items-center gap-3 overflow-x-auto no-scrollbar pointer-events-auto select-none">
       {creators.map((creator, idx) => {
-        const isLive = idx % 2 === 0;
+        const isLive = Boolean(
+          activeLiveMap && (
+            (creator.id && activeLiveMap[String(creator.id)]) ||
+            (creator.username && activeLiveMap[creator.username.toLowerCase()]) ||
+            ((creator.id === 'user-1794726360816' || creator.username?.toLowerCase() === 'spot play' || creator.username?.toLowerCase() === 'leonardo') && (
+              activeLiveMap['user-1794726360816'] || activeLiveMap['spot play'] || activeLiveMap['leonardo'] || activeLiveMap['me']
+            ))
+          )
+        );
+
+        const liveData = isLive
+          ? (
+            (creator.id && activeLiveMap[String(creator.id)]) ||
+            (creator.username && activeLiveMap[creator.username.toLowerCase()]) ||
+            activeLiveMap['user-1794726360816'] ||
+            activeLiveMap['spot play']
+          )
+          : null;
+
+        const handleClick = () => {
+          if (isLive && liveData && onOpenLiveViewer) {
+            onOpenLiveViewer(liveData);
+          } else if (onSelectCreator) {
+            onSelectCreator(creator);
+          }
+        };
+
         return (
           <div
             key={creator.id || idx}
-            onClick={() => onSelectCreator(creator)}
+            onClick={handleClick}
             className="flex flex-col items-center gap-1 cursor-pointer shrink-0 group active:scale-95 transition-transform"
+            title={isLive ? `🔴 ${creator.username} está en vivo. Toca para ver` : `@${creator.username}`}
           >
             {/* Avatar with Animated Gradient Neon Ring */}
-            <div className="relative p-[2.5px] rounded-full bg-gradient-to-tr from-amber-400 via-[#FE2C55] to-purple-600 shadow-[0_0_12px_rgba(245,158,11,0.4)] group-hover:scale-105 transition-all">
+            <div
+              className={`relative p-[2.5px] rounded-full transition-all group-hover:scale-105 ${
+                isLive
+                  ? 'bg-gradient-to-tr from-red-600 via-pink-600 to-amber-500 shadow-[0_0_15px_rgba(239,68,68,0.8)] animate-pulse'
+                  : 'bg-gradient-to-tr from-amber-400 via-[#FE2C55] to-purple-600 shadow-[0_0_12px_rgba(245,158,11,0.4)]'
+              }`}
+            >
               <img
                 src={creator.avatar}
                 alt={creator.username}
@@ -21,10 +59,17 @@ export default function StoriesBar({ creators = [], onSelectCreator }) {
               {/* LIVE or STORY Badge */}
               <span
                 className={`absolute -bottom-1 left-1/2 -translate-x-1/2 px-1.5 py-0.2 rounded-full text-[8px] font-black uppercase tracking-wider text-white border border-black shadow ${
-                  isLive ? 'bg-gradient-to-r from-red-600 to-pink-600 animate-pulse' : 'bg-cyan-500'
+                  isLive ? 'bg-gradient-to-r from-red-600 to-pink-600 animate-pulse flex items-center gap-0.5' : 'bg-cyan-500'
                 }`}
               >
-                {isLive ? 'LIVE' : 'NUEVO'}
+                {isLive ? (
+                  <>
+                    <span className="w-1 h-1 rounded-full bg-white animate-ping" />
+                    <span>LIVE</span>
+                  </>
+                ) : (
+                  'NUEVO'
+                )}
               </span>
             </div>
 

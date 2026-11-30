@@ -48,6 +48,8 @@ function VideoCard({
   onEditVideo,
   onOpenMyProfile,
   onOpenReport,
+  activeLiveMap = {},
+  onOpenLiveViewer,
 }) {
   const authorObj = video.author || {};
   const isViewerOwner = Boolean(
@@ -115,6 +117,35 @@ function VideoCard({
   const isAuthorFollowing = Boolean(
     video.author?.isFollowing || authorObj.isFollowing || effectiveAuthorObj.isFollowing
   );
+
+  // 🔴 Detección en tiempo real de si el creador está transmitiendo en vivo
+  const authorLiveStream = Boolean(
+    activeLiveMap && (
+      (authorObj.id && activeLiveMap[String(authorObj.id)]) ||
+      (authorUsername && activeLiveMap[authorUsername.toLowerCase()]) ||
+      (isOwnerVideo && (
+        activeLiveMap['user-1794726360816'] ||
+        activeLiveMap['me'] ||
+        activeLiveMap['spot play'] ||
+        activeLiveMap['@spot play'] ||
+        activeLiveMap['spotplay'] ||
+        activeLiveMap['leonardo']
+      ))
+    )
+  );
+
+  const liveStreamData = authorLiveStream
+    ? (
+      (authorObj.id && activeLiveMap[String(authorObj.id)]) ||
+      (authorUsername && activeLiveMap[authorUsername.toLowerCase()]) ||
+      activeLiveMap['user-1794726360816'] ||
+      activeLiveMap['me'] ||
+      activeLiveMap['spot play'] ||
+      activeLiveMap['@spot play'] ||
+      activeLiveMap['spotplay'] ||
+      activeLiveMap['leonardo']
+    )
+    : null;
   const musicObj = video.music || { title: 'Sonido Original - Spot Play', author: 'Spot Play' };
   const videoRef = useRef(null);
   const [isPlaying, setIsPlaying] = useState(false);
@@ -570,11 +601,15 @@ function VideoCard({
 
       {/* Bottom Video Info (Con ancho completo y libre de solapamientos) */}
       <div className="video-bottom-info absolute bottom-[calc(max(106px,calc(env(safe-area-inset-bottom,12px)+92px)))] left-3.5 right-4 z-20 pointer-events-none text-left will-change-[opacity,transform] origin-bottom-left">
-        {/* Creator Handle + Promoted Tag */}
+        {/* Creator Handle + Promoted Tag + Live Tag */}
         <div className="flex items-center gap-1.5 mb-1.5 pointer-events-auto">
           <span
             onClick={(e) => {
               e.stopPropagation();
+              if (authorLiveStream && liveStreamData && onOpenLiveViewer && !isOwnVideo) {
+                onOpenLiveViewer(liveStreamData);
+                return;
+              }
               if (isOwnVideo) {
                 if (onOpenMyProfile) onOpenMyProfile();
               } else {
@@ -589,6 +624,20 @@ function VideoCard({
             <span className="w-3.5 h-3.5 rounded-full bg-cyan-400 text-black flex items-center justify-center text-[9px] font-black">
               ✓
             </span>
+          )}
+          {authorLiveStream && (
+            <button
+              onClick={(e) => {
+                e.stopPropagation();
+                if (liveStreamData && onOpenLiveViewer) {
+                  onOpenLiveViewer(liveStreamData);
+                }
+              }}
+              className="ml-1 px-2 py-0.5 rounded-full bg-gradient-to-r from-red-600 via-pink-600 to-amber-500 text-white text-[9px] font-black uppercase tracking-wider flex items-center gap-1 shadow-[0_0_10px_rgba(239,68,68,0.8)] animate-pulse cursor-pointer pointer-events-auto"
+            >
+              <span className="w-1.5 h-1.5 rounded-full bg-white animate-ping" />
+              <span>EN VIVO</span>
+            </button>
           )}
         </div>
 
@@ -696,28 +745,60 @@ function VideoCard({
 
       {/* 🚀 BOTONES DE ACCIÓN FLOTANTES DIRECTOS (Subidos al lado izquierdo superior, alineados con el botón de apagar sonido) */}
       <div className="video-side-actions absolute top-[max(86px,calc(env(safe-area-inset-top,14px)+68px))] left-3 z-20 flex flex-col items-center gap-3 select-none pointer-events-auto will-change-[opacity,transform] origin-top-left">
-        {/* Author Avatar */}
+        {/* Author Avatar & Live Status */}
         <div className="relative">
-          <img
+          <div
             onClick={(e) => {
               e.stopPropagation();
+              if (authorLiveStream && liveStreamData && onOpenLiveViewer && !isOwnVideo) {
+                onOpenLiveViewer(liveStreamData);
+                return;
+              }
               if (isOwnVideo) {
                 if (onOpenMyProfile) onOpenMyProfile();
               } else {
                 onOpenCreatorProfile(effectiveAuthorObj);
               }
             }}
-            src={authorAvatar}
-            alt={authorUsername}
-            onError={(e) => {
-              e.currentTarget.onerror = null;
-              e.currentTarget.src = isOwnerAvatar ? (CURRENT_USER?.avatar || '/icon-512.png') : '/icon-512.png';
-            }}
-            className={`w-10 h-10 rounded-full border-2 object-cover shadow-lg cursor-pointer hover:scale-105 transition-transform ${
-              isOwnVideo ? 'border-[#ffb800]' : 'border-[#ffb800]/80 shadow-[0_0_8px_rgba(255,184,0,0.35)]'
+            className={`cursor-pointer transition-transform hover:scale-105 active:scale-95 ${
+              authorLiveStream
+                ? 'p-[2px] rounded-full bg-gradient-to-tr from-red-600 via-pink-600 to-amber-500 shadow-[0_0_16px_rgba(239,68,68,0.85)] animate-pulse'
+                : ''
             }`}
-          />
-          {!isOwnVideo && (
+            title={authorLiveStream ? '🔴 ¡En Vivo! Toca para ver' : authorUsername}
+          >
+            <img
+              src={authorAvatar}
+              alt={authorUsername}
+              onError={(e) => {
+                e.currentTarget.onerror = null;
+                e.currentTarget.src = isOwnerAvatar ? (CURRENT_USER?.avatar || '/icon-512.png') : '/icon-512.png';
+              }}
+              className={`w-10 h-10 rounded-full border-2 object-cover shadow-lg ${
+                authorLiveStream
+                  ? 'border-white'
+                  : isOwnVideo
+                  ? 'border-[#ffb800]'
+                  : 'border-[#ffb800]/80 shadow-[0_0_8px_rgba(255,184,0,0.35)]'
+              }`}
+            />
+          </div>
+
+          {authorLiveStream ? (
+            <button
+              onClick={(e) => {
+                e.stopPropagation();
+                if (liveStreamData && onOpenLiveViewer) {
+                  onOpenLiveViewer(liveStreamData);
+                }
+              }}
+              className="absolute -bottom-2 left-1/2 -translate-x-1/2 px-1.5 py-0.2 rounded-full bg-gradient-to-r from-red-600 to-pink-600 text-white font-black text-[8px] uppercase tracking-wider border border-white/60 shadow-[0_0_10px_rgba(239,68,68,0.9)] animate-pulse flex items-center gap-0.5 cursor-pointer whitespace-nowrap active:scale-90"
+              title="🔴 Toca para unirte al LIVE"
+            >
+              <span className="w-1 h-1 rounded-full bg-white animate-ping" />
+              <span>LIVE</span>
+            </button>
+          ) : !isOwnVideo ? (
             <button
               onClick={(e) => {
                 e.stopPropagation();
@@ -736,7 +817,7 @@ function VideoCard({
                 <Plus size={12} strokeWidth={3} className="text-black" />
               )}
             </button>
-          )}
+          ) : null}
         </div>
 
         {/* Like Button with Hold-to-React */}
@@ -1042,6 +1123,7 @@ export default React.memo(VideoCard, (prevProps, nextProps) => {
     prevProps.video.product?.price === nextProps.video.product?.price &&
     prevProps.video.product?.telegram === nextProps.video.product?.telegram &&
     prevProps.video.product?.primaryChat === nextProps.video.product?.primaryChat &&
-    prevProps.currentUserId === nextProps.currentUserId
+    prevProps.currentUserId === nextProps.currentUserId &&
+    prevProps.activeLiveMap === nextProps.activeLiveMap
   );
 });

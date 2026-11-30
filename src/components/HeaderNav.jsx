@@ -13,6 +13,8 @@ export default function HeaderNav({
   followingCount = 0,
   onLogoClick,
   onOpenShareApp,
+  activeLiveStreams = [],
+  onOpenLiveViewer,
 }) {
   const logoTapCountRef = useRef(0);
   const logoTapTimerRef = useRef(null);
@@ -58,16 +60,38 @@ export default function HeaderNav({
 
         {/* Botón LIVE integrado */}
         <button 
-          onClick={onToggleStories}
+          onClick={
+            activeLiveStreams && activeLiveStreams.length > 0 && onOpenLiveViewer
+              ? () => onOpenLiveViewer(activeLiveStreams[0])
+              : onToggleStories
+          }
           className={`h-6 sm:h-6.5 transition-all active:scale-95 flex items-center gap-1 text-[9px] sm:text-[10px] font-bold rounded-full px-1.5 sm:px-2 border cursor-pointer shrink-0 ${
-            isStoriesOpen
+            activeLiveStreams && activeLiveStreams.length > 0
+              ? 'bg-gradient-to-r from-red-600 to-pink-600 text-white font-black shadow-[0_0_12px_rgba(239,68,68,0.7)] border-red-500 animate-pulse'
+              : isStoriesOpen
               ? 'bg-gradient-to-r from-[#ffb800] to-[#ff8800] text-black font-extrabold shadow-[0_0_12px_rgba(255,184,0,0.7)] border-[#ffb800]'
               : 'bg-black/50 backdrop-blur-md text-white/90 hover:text-white border-white/15 shadow-sm'
           }`}
-          title="Ver Historias y En Vivos"
+          title={
+            activeLiveStreams && activeLiveStreams.length > 0
+              ? `🔴 ¡Hay ${activeLiveStreams.length} transmisión en vivo! Toca para ver`
+              : 'Ver Historias y En Vivos'
+          }
         >
-          <Tv size={11} className={isStoriesOpen ? 'text-black' : 'text-[#ffb800] animate-pulse'} />
+          <Tv
+            size={11}
+            className={
+              activeLiveStreams && activeLiveStreams.length > 0
+                ? 'text-white'
+                : isStoriesOpen
+                ? 'text-black'
+                : 'text-[#ffb800] animate-pulse'
+            }
+          />
           <span>LIVE</span>
+          {activeLiveStreams && activeLiveStreams.length > 0 && (
+            <span className="w-1.5 h-1.5 rounded-full bg-white animate-ping ml-0.5" />
+          )}
         </button>
       </div>
 
