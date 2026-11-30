@@ -1,5 +1,5 @@
 import React, { useState, useEffect, useRef } from 'react';
-import { X, Heart, Send, Gift, Users, Volume2, VolumeX, ShieldCheck, Radio, Wifi } from 'lucide-react';
+import { X, Heart, Send, Gift, Users, Volume2, VolumeX, ShieldCheck, Radio, Wifi, Zap } from 'lucide-react';
 import {
   subscribeLiveComments,
   sendLiveComment,
@@ -11,6 +11,8 @@ import {
   subscribeViewerDoc,
   sendViewerAnswer,
   addViewerCandidate,
+  RTC_ICE_SERVERS,
+  createSafeIceCandidate,
 } from '../firebase/liveStreamService';
 import GiftsDrawer from './GiftsDrawer';
 
@@ -38,6 +40,7 @@ export default function LiveViewerModal({
 
   const remoteVideoRef = useRef(null);
   const peerConnectionRef = useRef(null);
+  const remoteStreamRef = useRef(new MediaStream());
   const commentsEndRef = useRef(null);
 
   const effectiveOnToggleFollow = onToggleFollow || onFollowCreator;
@@ -107,42 +110,55 @@ export default function LiveViewerModal({
         });
 
         pc = new RTCPeerConnection({
-          iceServers: [
-            { urls: 'stun:stun.l.google.com:19302' },
-            { urls: 'stun:stun1.l.google.com:19302' },
-            { urls: 'stun:stun2.l.google.com:19302' },
-          ],
+          iceServers: RTC_ICE_SERVERS,
+          iceCandidatePoolSize: 2,
         });
         peerConnectionRef.current = pc;
 
+        // Añadir transceivers para recepción inmediata de video y audio
+        try {
+          pc.addTransceiver('video', { direction: 'recvonly' });
+          pc.addTransceiver('audio', { direction: 'recvonly' });
+        } catch (eTrans) {}
+
+        // Cuando llega una pista de audio o video remota desde la cámara del creador
         pc.ontrack = (event) => {
-          if (remoteVideoRef.current && event.streams && event.streams[0]) {
-            remoteVideoRef.current.srcObject = event.streams[0];
-            remoteVideoRef.current.muted = true;
-            remoteVideoRef.current.play().then(() => {
-              setIsWebRtcConnected(true);
-            }).catch(() => {
-              setIsWebRtcConnected(true);
-            });
+          if (event.streams && event.streams[0]) {
+            remoteStreamRef.current = event.streams[0];
+          } else if (event.track) {
+            const currentTracks = remoteStreamRef.current.getTracks();
+            if (!currentTracks.some((t) => t.id === event.track.id)) {
+              remoteStreamRef.current.addTrack(event.track);
+            }
           }
+
+          if (remoteVideoRef.current) {
+            if (remoteVideoRef.current.srcObject !== remoteStreamRef.current) {
+              remoteVideoRef.current.srcObject = remoteStreamRef.current;
+            }
+            remoteVideoRef.current.muted = isMuted;
+            remoteVideoRef.current.play().catch(() => {});
+          }
+
+          setIsWebRtcConnected(true);
         };
 
         // Enviar candidatos ICE del espectador
         pc.onicecandidate = (event) => {
           if (event.candidate) {
-            addViewerCandidate(hostId, viewerSessionId, {
-              candidate: event.candidate.candidate,
-              sdpMid: event.candidate.sdpMid,
-              sdpMLineIndex: event.candidate.sdpMLineIndex,
-            });
+            addViewerCandidate(hostId, viewerSessionId, event.candidate);
+          }
+        };
+
+        pc.oniceconnectionstatechange = () => {
+          if (pc.iceConnectionState === 'connected' || pc.iceConnectionState === 'completed') {
+            setIsWebRtcConnected(true);
           }
         };
 
         pc.onconnectionstatechange = () => {
           if (pc.connectionState === 'connected') {
             setIsWebRtcConnected(true);
-          } else if (pc.connectionState === 'disconnected' || pc.connectionState === 'failed') {
-            setIsWebRtcConnected(false);
           }
         };
 
@@ -168,9 +184,12 @@ export default function LiveViewerModal({
 
               // Aplicar candidatos que hayan llegado antes de la oferta
               for (const c of pendingHostCandidates) {
-                try {
-                  await pc.addIceCandidate(new RTCIceCandidate(c));
-                } catch (e) {}
+                const safeCand = createSafeIceCandidate(c);
+                if (safeCand) {
+                  try {
+                    await pc.addIceCandidate(safeCand);
+                  } catch (e) {}
+                }
               }
               pendingHostCandidates.length = 0;
             } catch (e) {
@@ -183,12 +202,15 @@ export default function LiveViewerModal({
             for (const c of data.hostCandidates) {
               if (c && c.candidate && !processedHostCandidates.has(c.candidate)) {
                 processedHostCandidates.add(c.candidate);
-                if (pc.remoteDescription) {
-                  try {
-                    await pc.addIceCandidate(new RTCIceCandidate(c));
-                  } catch (eCand) {}
-                } else {
-                  pendingHostCandidates.push(c);
+                const safeCand = createSafeIceCandidate(c);
+                if (safeCand) {
+                  if (pc.remoteDescription) {
+                    try {
+                      await pc.addIceCandidate(safeCand);
+                    } catch (eCand) {}
+                  } else {
+                    pendingHostCandidates.push(c);
+                  }
                 }
               }
             }
@@ -320,19 +342,34 @@ export default function LiveViewerModal({
           autoPlay
           playsInline
           muted={isMuted}
+          onPlaying={() => setIsWebRtcConnected(true)}
+          onLoadedMetadata={() => {
+            if (remoteVideoRef.current) {
+              remoteVideoRef.current.play().catch(() => {});
+            }
+          }}
           className={`absolute inset-0 w-full h-full object-cover transition-opacity duration-300 z-10 ${
             isWebRtcConnected ? 'opacity-100' : 'opacity-0 pointer-events-none'
           }`}
         />
 
         {/* Badge flotante de señal en vivo activa sobre el video */}
-        {(isWebRtcConnected || previewFrame) && (
-          <div className="absolute top-16 left-3.5 z-20 pointer-events-none flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-black/55 backdrop-blur-md border border-white/15 text-[10px] text-white font-black shadow-md">
-            <span className="w-2 h-2 rounded-full bg-red-500 animate-ping" />
-            <span className="text-red-400 uppercase tracking-wider">CÁMARA EN VIVO</span>
-            {isWebRtcConnected && <Wifi size={11} className="text-emerald-400 ml-1" />}
-          </div>
-        )}
+        <div className="absolute top-16 left-3.5 z-20 pointer-events-none flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-black/60 backdrop-blur-md border border-white/15 text-[10px] text-white font-black shadow-md">
+          {isWebRtcConnected ? (
+            <>
+              <span className="w-2 h-2 rounded-full bg-emerald-400 animate-ping" />
+              <span className="text-emerald-400 uppercase tracking-wider font-extrabold flex items-center gap-1">
+                <Zap size={11} className="fill-emerald-400" /> 30 FPS EN DIRECTO
+              </span>
+              <Wifi size={11} className="text-emerald-400 ml-0.5" />
+            </>
+          ) : (
+            <>
+              <span className="w-2 h-2 rounded-full bg-red-500 animate-ping" />
+              <span className="text-red-400 uppercase tracking-wider font-extrabold">CÁMARA EN VIVO</span>
+            </>
+          )}
+        </div>
 
         {/* 🔊 Píldora para activar audio si el navegador inició en silencio */}
         {isWebRtcConnected && isMuted && (

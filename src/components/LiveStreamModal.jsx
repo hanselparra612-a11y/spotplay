@@ -45,6 +45,8 @@ import {
   subscribeViewerDoc,
   addHostCandidate,
   keepLiveHeartbeat,
+  RTC_ICE_SERVERS,
+  createSafeIceCandidate,
 } from '../firebase/liveStreamService';
 
 export default function LiveStreamModal({
@@ -109,6 +111,12 @@ export default function LiveStreamModal({
   const hostId = currentUser?.id || 'user-1794726360816';
 
   const peerConnectionsRef = useRef({});
+  const videoRef = useRef(null);
+  const streamRef = useRef(null);
+  const timerIntervalRef = useRef(null);
+  const simulationIntervalRef = useRef(null);
+  const commentsEndRef = useRef(null);
+  const comboTimeoutRef = useRef(null);
 
   // Sincronizar transmisión en vivo en la nube (Firestore) para que toda la comunidad lo vea
   useEffect(() => {
@@ -167,10 +175,10 @@ export default function LiveStreamModal({
       }
     };
 
-    // Ráfaga inicial para mostrar imagen al instante, luego intervalo de 2.5s para no saturar CPU y priorizar WebRTC a 30fps
+    // Ráfaga inicial para mostrar imagen al instante, luego intervalo de 1.2s para respaldo fluido
     const timer1 = setTimeout(captureFrame, 200);
     const timer2 = setTimeout(captureFrame, 700);
-    const frameInterval = setInterval(captureFrame, 2500);
+    const frameInterval = setInterval(captureFrame, 1200);
 
     // 📡 WebRTC Signaling: Conectar video y audio en vivo P2P a los espectadores a 30fps fluidos
     const unsubViewers = subscribeActiveViewers(hostId, async (viewerList) => {
@@ -180,11 +188,8 @@ export default function LiveStreamModal({
 
         try {
           const pc = new RTCPeerConnection({
-            iceServers: [
-              { urls: 'stun:stun.l.google.com:19302' },
-              { urls: 'stun:stun1.l.google.com:19302' },
-              { urls: 'stun:stun2.l.google.com:19302' },
-            ],
+            iceServers: RTC_ICE_SERVERS,
+            iceCandidatePoolSize: 2,
           });
 
           peerConnectionsRef.current[viewerId] = pc;
@@ -200,11 +205,7 @@ export default function LiveStreamModal({
           // Enviar candidatos ICE del Host en tiempo real
           pc.onicecandidate = (event) => {
             if (event.candidate) {
-              addHostCandidate(hostId, viewerId, {
-                candidate: event.candidate.candidate,
-                sdpMid: event.candidate.sdpMid,
-                sdpMLineIndex: event.candidate.sdpMLineIndex,
-              });
+              addHostCandidate(hostId, viewerId, event.candidate);
             }
           };
 
@@ -222,9 +223,12 @@ export default function LiveStreamModal({
 
                 // Aplicar candidatos que hayan llegado antes del answer
                 for (const c of pendingViewerCandidates) {
-                  try {
-                    await pc.addIceCandidate(new RTCIceCandidate(c));
-                  } catch (e) {}
+                  const safeCand = createSafeIceCandidate(c);
+                  if (safeCand) {
+                    try {
+                      await pc.addIceCandidate(safeCand);
+                    } catch (e) {}
+                  }
                 }
                 pendingViewerCandidates.length = 0;
               } catch (err) {
@@ -237,12 +241,15 @@ export default function LiveStreamModal({
               for (const c of data.viewerCandidates) {
                 if (c && c.candidate && !processedViewerCandidates.has(c.candidate)) {
                   processedViewerCandidates.add(c.candidate);
-                  if (pc.remoteDescription) {
-                    try {
-                      await pc.addIceCandidate(new RTCIceCandidate(c));
-                    } catch (eCand) {}
-                  } else {
-                    pendingViewerCandidates.push(c);
+                  const safeCand = createSafeIceCandidate(c);
+                  if (safeCand) {
+                    if (pc.remoteDescription) {
+                      try {
+                        await pc.addIceCandidate(safeCand);
+                      } catch (eCand) {}
+                    } else {
+                      pendingViewerCandidates.push(c);
+                    }
                   }
                 }
               }
@@ -308,13 +315,6 @@ export default function LiveStreamModal({
     };
   }, [isLiveActive, hostId, currentUser, liveTitle]);
 
-  const videoRef = useRef(null);
-  const streamRef = useRef(null);
-  const timerIntervalRef = useRef(null);
-  const simulationIntervalRef = useRef(null);
-  const commentsEndRef = useRef(null);
-  const comboTimeoutRef = useRef(null);
-
   // Detener la cámara y liberar físicamente el hardware
   const stopCamera = () => {
     if (streamRef.current) {
@@ -343,6 +343,14 @@ export default function LiveStreamModal({
       await new Promise((r) => setTimeout(r, 80));
 
       let mediaStream = null;
+      const videoConstraints = {
+        width: { ideal: 720, max: 1080 },
+        height: { ideal: 1280, max: 1920 },
+        frameRate: { ideal: 30, max: 30 },
+      };
+      const audioConstraints = !isMuted
+        ? { echoCancellation: true, noiseSuppression: true, autoGainControl: true }
+        : false;
 
       if (targetMode === 'environment') {
         // Intento 1: Buscar dispositivo trasero real por enumerateDevices (Altamente confiable en Android)
@@ -358,10 +366,9 @@ export default function LiveStreamModal({
               mediaStream = await navigator.mediaDevices.getUserMedia({
                 video: {
                   deviceId: { exact: rearDevice.deviceId },
-                  width: { ideal: 1280, max: 1920 },
-                  height: { ideal: 720, max: 1080 },
+                  ...videoConstraints,
                 },
-                audio: !isMuted,
+                audio: audioConstraints,
               });
             }
           }
@@ -375,10 +382,9 @@ export default function LiveStreamModal({
             mediaStream = await navigator.mediaDevices.getUserMedia({
               video: {
                 facingMode: { exact: 'environment' },
-                width: { ideal: 1280 },
-                height: { ideal: 720 },
+                ...videoConstraints,
               },
-              audio: !isMuted,
+              audio: audioConstraints,
             });
           } catch (eExact) {
             console.warn('Intento exact environment con audio falló:', eExact);
@@ -391,6 +397,7 @@ export default function LiveStreamModal({
             mediaStream = await navigator.mediaDevices.getUserMedia({
               video: {
                 facingMode: { exact: 'environment' },
+                ...videoConstraints,
               },
               audio: false,
             });
@@ -405,8 +412,9 @@ export default function LiveStreamModal({
             mediaStream = await navigator.mediaDevices.getUserMedia({
               video: {
                 facingMode: { ideal: 'environment' },
+                ...videoConstraints,
               },
-              audio: !isMuted,
+              audio: audioConstraints,
             });
           } catch (eIdeal) {
             mediaStream = await navigator.mediaDevices.getUserMedia({
@@ -421,10 +429,9 @@ export default function LiveStreamModal({
           mediaStream = await navigator.mediaDevices.getUserMedia({
             video: {
               facingMode: 'user',
-              width: { ideal: 1280 },
-              height: { ideal: 720 },
+              ...videoConstraints,
             },
-            audio: !isMuted,
+            audio: audioConstraints,
           });
         } catch (eFront) {
           mediaStream = await navigator.mediaDevices.getUserMedia({
@@ -441,6 +448,24 @@ export default function LiveStreamModal({
           videoRef.current.srcObject = mediaStream;
           videoRef.current.play().catch((err) => console.warn('Play error:', err));
         }
+
+        // Actualizar tracks en conexiones WebRTC activas con espectadores
+        const newVideoTrack = mediaStream.getVideoTracks()[0];
+        const newAudioTrack = mediaStream.getAudioTracks()[0];
+
+        Object.values(peerConnectionsRef.current).forEach((pc) => {
+          try {
+            pc.getSenders().forEach((sender) => {
+              if (sender.track) {
+                if (sender.track.kind === 'video' && newVideoTrack) {
+                  sender.replaceTrack(newVideoTrack);
+                } else if (sender.track.kind === 'audio' && newAudioTrack) {
+                  sender.replaceTrack(newAudioTrack);
+                }
+              }
+            });
+          } catch (eRep) {}
+        });
       }
     } catch (err) {
       console.warn('Error accediendo a cámara:', err);

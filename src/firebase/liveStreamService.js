@@ -20,6 +20,55 @@ import { db, isFirebaseConfigured } from './config';
 const LIVE_COLLECTION = 'live_streams';
 
 /**
+ * 🌐 Servidores ICE (STUN + TURN) para WebRTC de ultra-baja latencia (Sub-segundo / 30 FPS)
+ * Incluye Google STUN, Cloudflare STUN y OpenRelay TURN para atravesar NAT Simétrico en redes móviles (4G/5G)
+ */
+export const RTC_ICE_SERVERS = [
+  { urls: 'stun:stun.l.google.com:19302' },
+  { urls: 'stun:stun1.l.google.com:19302' },
+  { urls: 'stun:stun2.l.google.com:19302' },
+  { urls: 'stun:stun3.l.google.com:19302' },
+  { urls: 'stun:stun4.l.google.com:19302' },
+  { urls: 'stun:stun.cloudflare.com:3478' },
+  { urls: 'stun:openrelay.metered.ca:80' },
+  {
+    urls: 'turn:openrelay.metered.ca:80',
+    username: 'openrelayproject',
+    credential: 'openrelayproject',
+  },
+  {
+    urls: 'turn:openrelay.metered.ca:443',
+    username: 'openrelayproject',
+    credential: 'openrelayproject',
+  },
+  {
+    urls: 'turn:openrelay.metered.ca:443?transport=tcp',
+    username: 'openrelayproject',
+    credential: 'openrelayproject',
+  },
+];
+
+/**
+ * Instancia de forma segura un RTCIceCandidate compatible con todos los navegadores
+ */
+export function createSafeIceCandidate(c) {
+  if (!c || !c.candidate) return null;
+  const init = { candidate: c.candidate };
+  if (c.sdpMid !== null && c.sdpMid !== undefined && c.sdpMid !== '') {
+    init.sdpMid = String(c.sdpMid);
+  }
+  if (typeof c.sdpMLineIndex === 'number') {
+    init.sdpMLineIndex = c.sdpMLineIndex;
+  }
+  try {
+    return new RTCIceCandidate(init);
+  } catch (err) {
+    console.warn('Error construyendo RTCIceCandidate:', err);
+    return null;
+  }
+}
+
+/**
  * Publica o actualiza una transmisión en vivo activa en Firestore
  */
 export async function publishLiveStream({
