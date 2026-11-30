@@ -76,17 +76,28 @@ function VideoCard({
           (currentUser.username && authorObj.username && authorObj.username.toLowerCase() === currentUser.username.toLowerCase())
         ))
   );
-  const rawAvatar = isOwnerVideo
-    ? (isViewerOwner ? (currentUser?.avatar || CURRENT_USER?.avatar || '/icon-512.png') : (authorObj.avatar || CURRENT_USER?.avatar || '/icon-512.png'))
+  const isOwnerAvatar = Boolean(
+    isOwnerVideo ||
+    authorObj.id === 'user-1794726360816' ||
+    authorObj.id === 'me' ||
+    authorObj.username?.toLowerCase() === 'spot play' ||
+    authorObj.username?.toLowerCase() === 'leonardo'
+  );
+  const rawAvatar = isOwnerAvatar
+    ? (isViewerOwner
+        ? (currentUser?.avatar || CURRENT_USER?.avatar || '/icon-512.png')
+        : (authorObj.avatar && !authorObj.avatar.includes('unsplash')
+            ? authorObj.avatar
+            : (CURRENT_USER?.avatar || '/icon-512.png')))
     : ((isOwnVideo && currentUser?.avatar)
         ? currentUser.avatar
-        : (authorObj.avatar || 'https://images.unsplash.com/photo-1535713875002-d1d0cf377fde?w=100&auto=format&fit=crop&q=80'));
+        : (authorObj.avatar || '/icon-512.png'));
   const authorAvatar = resolveMediaUrl(rawAvatar);
-  const authorUsername = isOwnerVideo
-    ? (isViewerOwner ? (currentUser?.username || 'spot play') : (authorObj.username || CURRENT_USER?.username || 'spot play'))
+  const authorUsername = isOwnerAvatar
+    ? (isViewerOwner ? (currentUser?.username || 'spot play') : (authorObj.username && authorObj.username !== 'test_user_88' ? authorObj.username : (CURRENT_USER?.username || 'spot play')))
     : (isOwnVideo ? (currentUser?.username || 'tú') : (authorObj.username || 'creador'));
 
-  const effectiveAuthorObj = isOwnerVideo
+  const effectiveAuthorObj = isOwnerAvatar
     ? {
         ...authorObj,
         id: 'user-1794726360816',
@@ -95,7 +106,11 @@ function VideoCard({
         avatar: authorAvatar,
         isVerified: true,
       }
-    : authorObj;
+    : {
+        ...authorObj,
+        avatar: authorAvatar,
+        username: authorUsername,
+      };
 
   const isAuthorFollowing = Boolean(
     video.author?.isFollowing || authorObj.isFollowing || effectiveAuthorObj.isFollowing
@@ -696,7 +711,7 @@ function VideoCard({
             alt={authorUsername}
             onError={(e) => {
               e.currentTarget.onerror = null;
-              e.currentTarget.src = 'https://images.unsplash.com/photo-1535713875002-d1d0cf377fde?w=100&auto=format&fit=crop&q=80';
+              e.currentTarget.src = isOwnerAvatar ? (CURRENT_USER?.avatar || '/icon-512.png') : '/icon-512.png';
             }}
             className={`w-10 h-10 rounded-full border-2 object-cover shadow-lg cursor-pointer hover:scale-105 transition-transform ${
               isOwnVideo ? 'border-[#ffb800]' : 'border-[#ffb800]/80 shadow-[0_0_8px_rgba(255,184,0,0.35)]'
@@ -1015,7 +1030,14 @@ export default React.memo(VideoCard, (prevProps, nextProps) => {
     prevProps.video.stats?.likes === nextProps.video.stats?.likes &&
     prevProps.video.stats?.comments === nextProps.video.stats?.comments &&
     prevProps.video.stats?.shares === nextProps.video.stats?.shares &&
+    prevProps.video.author?.id === nextProps.video.author?.id &&
+    prevProps.video.author?.username === nextProps.video.author?.username &&
+    prevProps.video.author?.name === nextProps.video.author?.name &&
+    prevProps.video.author?.avatar === nextProps.video.author?.avatar &&
     prevProps.video.author?.isFollowing === nextProps.video.author?.isFollowing &&
+    prevProps.currentUser?.id === nextProps.currentUser?.id &&
+    prevProps.currentUser?.avatar === nextProps.currentUser?.avatar &&
+    prevProps.currentUser?.username === nextProps.currentUser?.username &&
     prevProps.video.product?.name === nextProps.video.product?.name &&
     prevProps.video.product?.price === nextProps.video.product?.price &&
     prevProps.video.product?.telegram === nextProps.video.product?.telegram &&

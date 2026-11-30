@@ -24,12 +24,13 @@ export const GUEST_USER = {
 };
 
 // Purga forzada de caché para eliminar perfiles/videos de prueba antiguos y limpiar likes automáticos residuales
-const PURGE_KEY = 'spotplay_purge_v8_clean_likes_white';
+const PURGE_KEY = 'spotplay_purge_v9_clean_real_avatars';
 if (typeof window !== 'undefined' && localStorage.getItem(PURGE_KEY) !== 'done') {
   try {
     localStorage.removeItem('spotplay_videos_v1');
     localStorage.removeItem('spotplay_videos_v2');
     localStorage.removeItem('spotplay_videos_v3');
+    localStorage.removeItem('spotplay_videos_v4');
     localStorage.removeItem('spotplay_videos_offline_v2');
     localStorage.removeItem('spotplay_followed_creator_ids_v1');
     localStorage.removeItem('toktik_videos_1986_v2');
@@ -363,7 +364,7 @@ export function loadPersistedVideos() {
         v.author?.username?.toLowerCase() === 'leonardo' ||
         v.author?.username?.toLowerCase() === 'spot play' ||
         v.author?.username?.toLowerCase() === 'spotplay' ||
-        v.author?.username === 'creador_5598'
+        v.userId === 'user-1794726360816'
       );
       const isFollowing = Boolean(
         v.author && (
@@ -372,7 +373,20 @@ export function loadPersistedVideos() {
           (isOwnerVid && (followedCreators.has('user-1794726360816') || followedCreators.has('spot play') || followedCreators.has('leonardo')))
         )
       );
-      const cleanAuthor = v.author
+      const cleanAuthor = isOwnerVid
+        ? {
+            ...v.author,
+            id: CURRENT_USER.id,
+            name: CURRENT_USER.name,
+            username: CURRENT_USER.username,
+            avatar: CURRENT_USER.avatar,
+            isVerified: true,
+            isFollowing,
+            followersCount: typeof v.author?.followersCount === 'number' ? v.author.followersCount : 0,
+            followingCount: typeof v.author?.followingCount === 'number' ? v.author.followingCount : 0,
+            likesCount: typeof v.author?.likesCount === 'number' ? v.author.likesCount : 0,
+          }
+        : v.author
         ? {
             ...v.author,
             isFollowing,

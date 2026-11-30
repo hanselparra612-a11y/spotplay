@@ -824,6 +824,7 @@ export default function App() {
             };
           });
         setVideos(filtered);
+        savePersistedVideos(filtered);
       }
     });
 
