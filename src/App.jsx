@@ -2204,6 +2204,7 @@ export default function App() {
   const isFeedPlaybackActive =
     isWindowVisible &&
     currentTab === 'feed' &&
+    !activeWatchingLive &&
     !activeCreatorProfile &&
     !activeChatPartner &&
     !isCreateMenuOpen &&

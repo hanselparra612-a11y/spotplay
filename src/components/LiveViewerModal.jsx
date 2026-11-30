@@ -240,6 +240,14 @@ export default function LiveViewerModal({
     }
   }, [comments]);
 
+  const handleUnmute = () => {
+    setIsMuted(false);
+    if (remoteVideoRef.current) {
+      remoteVideoRef.current.muted = false;
+      remoteVideoRef.current.play().catch(() => {});
+    }
+  };
+
   const handleSendComment = async (e) => {
     if (e) e.preventDefault();
     const text = newComment.trim();
@@ -256,9 +264,8 @@ export default function LiveViewerModal({
 
   const handleScreenTapLike = (e) => {
     // Si estaba silenciado por política de autoplay móvil, activar sonido en el primer tap
-    if (isMuted && remoteVideoRef.current) {
-      remoteVideoRef.current.muted = false;
-      setIsMuted(false);
+    if (isMuted) {
+      handleUnmute();
     }
 
     const rect = e.currentTarget.getBoundingClientRect();
@@ -340,14 +347,7 @@ export default function LiveViewerModal({
           playsInline
           muted={isMuted}
           onPlaying={() => setIsWebRtcConnected(true)}
-          onLoadedMetadata={() => {
-            if (remoteVideoRef.current) {
-              remoteVideoRef.current.play().catch(() => {});
-            }
-          }}
-          className={`absolute inset-0 w-full h-full object-cover transition-opacity duration-300 z-10 ${
-            isWebRtcConnected ? 'opacity-100' : 'opacity-0 pointer-events-none'
-          }`}
+          className="absolute inset-0 w-full h-full object-cover z-10"
         />
 
         {/* Badge flotante de señal en vivo activa sobre el video */}
@@ -368,17 +368,16 @@ export default function LiveViewerModal({
           )}
         </div>
 
-        {/* 🔊 Píldora para activar audio si el navegador inició en silencio */}
-        {isWebRtcConnected && isMuted && (
+        {/* 🔊 Píldora para activar audio */}
+        {isMuted && (
           <button
             onClick={(e) => {
               e.stopPropagation();
-              setIsMuted(false);
-              if (remoteVideoRef.current) remoteVideoRef.current.muted = false;
+              handleUnmute();
             }}
-            className="absolute top-28 left-1/2 -translate-x-1/2 z-30 px-3.5 py-1.5 rounded-full bg-black/80 backdrop-blur-md border border-amber-400/40 text-white text-[11px] font-bold flex items-center gap-1.5 shadow-[0_0_15px_rgba(255,184,0,0.5)] active:scale-95 animate-bounce cursor-pointer"
+            className="absolute top-28 left-1/2 -translate-x-1/2 z-30 px-4 py-2 rounded-full bg-gradient-to-r from-amber-500 to-pink-600 text-white text-xs font-black flex items-center gap-2 shadow-[0_0_20px_rgba(255,184,0,0.6)] active:scale-95 animate-bounce cursor-pointer border border-white/20"
           >
-            <VolumeX size={14} className="text-amber-400" />
+            <VolumeX size={15} className="text-white" />
             <span>Toca para activar sonido 🔊</span>
           </button>
         )}

@@ -30,6 +30,7 @@ import {
   Coins,
   ShieldCheck,
   Tv,
+  RotateCcw,
 } from 'lucide-react';
 import { formatNumber, formatCOP } from '../utils/format';
 import { loadPlatformSettings } from '../services/adminSettingsService';
@@ -107,6 +108,7 @@ export default function LiveStreamModal({
   const [zoomLevel, setZoomLevel] = useState('0.5x'); // Gran angular por defecto para evitar el recorte
   const [showZoomToast, setShowZoomToast] = useState(null);
   const [isMirrored, setIsMirrored] = useState(true); // Efecto espejo para que derecha coincida con derecha natural
+  const [videoRotation, setVideoRotation] = useState(0); // 0 | 90 | 180 | 270 (Girar cámara horizontal a vertical)
   const keyboardHeight = useVirtualKeyboard();
 
   const hostId = currentUser?.id || 'user-1794726360816';
@@ -161,11 +163,23 @@ export default function LiveStreamModal({
 
       if (vw > 0 && vh > 0) {
         try {
-          const targetW = 280;
-          const targetH = Math.round((targetW * vh) / vw);
+          const isRotated = videoRotation === 90 || videoRotation === 270;
+          const targetW = isRotated ? 158 : 280;
+          const targetH = isRotated ? 280 : Math.round((280 * vh) / vw);
+
           frameCanvas.width = targetW;
           frameCanvas.height = targetH;
-          frameCtx.drawImage(vid, 0, 0, targetW, targetH);
+
+          if (isRotated) {
+            frameCtx.save();
+            frameCtx.translate(targetW / 2, targetH / 2);
+            frameCtx.rotate((videoRotation * Math.PI) / 180);
+            frameCtx.drawImage(vid, -targetH / 2, -targetW / 2, targetH, targetW);
+            frameCtx.restore();
+          } else {
+            frameCtx.drawImage(vid, 0, 0, targetW, targetH);
+          }
+
           const frameData = frameCanvas.toDataURL('image/jpeg', 0.4);
           if (frameData && frameData.length > 100) {
             updateLivePreviewFrame(hostId, frameData);
@@ -333,6 +347,7 @@ export default function LiveStreamModal({
       const videoConstraints = {
         width: { ideal: 720, max: 1080 },
         height: { ideal: 1280, max: 1920 },
+        aspectRatio: { ideal: 9 / 16 },
         frameRate: { ideal: 30, max: 30 },
       };
       const audioConstraints = !isMuted
@@ -655,6 +670,14 @@ export default function LiveStreamModal({
     });
   };
 
+  const toggleRotation = () => {
+    recordActivity();
+    const next = (videoRotation + 90) % 360;
+    setVideoRotation(next);
+    setShowZoomToast(next === 90 || next === 270 ? '📱 Modo Vertical Activado (Rotado 90°)' : '📺 Modo Horizontal Activado');
+    setTimeout(() => setShowZoomToast(null), 2000);
+  };
+
   const toggleMic = () => {
     recordActivity();
     if (stream) {
@@ -747,22 +770,22 @@ export default function LiveStreamModal({
           playsInline
           muted
           style={{
-            transform: `scale(${zoomLevel === '0.5x' ? 0.84 : 1}) scaleX(${isMirrored ? -1 : 1}) translateZ(0)`,
+            transform: `rotate(${videoRotation}deg) scale(${
+              videoRotation % 180 !== 0 ? 1.78 : (zoomLevel === '0.5x' ? 0.84 : 1)
+            }) scaleX(${isMirrored ? -1 : 1}) translateZ(0)`,
             transformOrigin: 'center center',
             willChange: 'transform',
           }}
-          className={`w-full h-full transition-none ${
+          className={`w-full h-full transition-all duration-300 ${
             stream ? 'opacity-100' : 'opacity-0'
           } ${
-            zoomLevel === 'fit'
+            zoomLevel === 'fit' && videoRotation === 0
               ? 'object-contain'
-              : zoomLevel === '0.5x'
-              ? 'object-cover rounded-3xl shadow-[0_0_40px_rgba(0,0,0,0.9)] border border-white/10'
               : 'object-cover'
           }`}
         />
 
-        {/* 🔭 Selector de Lente & Encuadre Gran Angular (0.5x / 1x / Ajustar / Espejo / Voltear) */}
+        {/* 🔭 Selector de Lente & Encuadre Gran Angular (0.5x / 1x / Ajustar / Espejo / Voltear / Girar 90°) */}
         {stream && (
           <div className="absolute right-3.5 top-[max(126px,calc(env(safe-area-inset-top,0px)+98px))] z-30 flex flex-col items-center gap-1.5 bg-black/60 backdrop-blur-md p-1.5 rounded-2xl border border-white/15 shadow-xl">
             {/* Voltear Cámara Frontal / Trasera (Principal) */}
@@ -773,6 +796,20 @@ export default function LiveStreamModal({
               title={facingMode === 'user' ? 'Cambiar a Cámara Principal (Trasera)' : 'Cambiar a Cámara Frontal (Selfie)'}
             >
               <Camera size={14} className={facingMode === 'environment' ? 'text-amber-400' : 'text-cyan-400'} />
+            </button>
+
+            {/* Girar Orientación (Horizontal ↔ Vertical 90°) */}
+            <button
+              type="button"
+              onClick={toggleRotation}
+              className={`w-8 h-8 rounded-xl flex items-center justify-center transition-all ${
+                videoRotation !== 0
+                  ? 'bg-gradient-to-r from-amber-400 to-pink-500 text-white shadow-md scale-105'
+                  : 'text-zinc-400 hover:text-white'
+              }`}
+              title="Girar Orientación (Vertical / Horizontal)"
+            >
+              <RotateCcw size={14} className={videoRotation !== 0 ? 'text-white' : 'text-zinc-300'} />
             </button>
 
             <button
