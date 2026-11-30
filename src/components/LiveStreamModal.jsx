@@ -39,6 +39,10 @@ import {
   sendLiveComment,
   subscribeLiveComments,
   subscribeLiveStreamDoc,
+  updateLivePreviewFrame,
+  subscribeActiveViewers,
+  sendHostSignal,
+  subscribeViewerSignal,
 } from '../firebase/liveStreamService';
 
 export default function LiveStreamModal({
@@ -102,6 +106,8 @@ export default function LiveStreamModal({
 
   const hostId = currentUser?.id || 'user-1794726360816';
 
+  const peerConnectionsRef = useRef({});
+
   // Sincronizar transmisión en vivo en la nube (Firestore) para que toda la comunidad lo vea
   useEffect(() => {
     if (!isLiveActive) return;
@@ -131,9 +137,112 @@ export default function LiveStreamModal({
       }
     });
 
+    // 📸 Captura continua de frame de video para previsualización inmediata de los espectadores
+    const frameCanvas = document.createElement('canvas');
+    frameCanvas.width = 360;
+    frameCanvas.height = 640;
+    const frameCtx = frameCanvas.getContext('2d');
+
+    const captureFrame = () => {
+      if (videoRef.current && videoRef.current.readyState >= 2) {
+        try {
+          frameCtx.drawImage(videoRef.current, 0, 0, frameCanvas.width, frameCanvas.height);
+          const frameData = frameCanvas.toDataURL('image/jpeg', 0.45);
+          updateLivePreviewFrame(hostId, frameData);
+        } catch (e) {}
+      }
+    };
+
+    // Primera captura a los 500ms y luego periódica cada 2.5s
+    const initialCaptureTimer = setTimeout(captureFrame, 500);
+    const frameInterval = setInterval(captureFrame, 2500);
+
+    // 📡 WebRTC Signaling: Conectar video y audio en vivo P2P a los espectadores
+    const unsubViewers = subscribeActiveViewers(hostId, async (viewerList) => {
+      for (const v of viewerList) {
+        const viewerId = v.id;
+        if (!viewerId || peerConnectionsRef.current[viewerId]) continue;
+
+        try {
+          const pc = new RTCPeerConnection({
+            iceServers: [
+              { urls: 'stun:stun.l.google.com:19302' },
+              { urls: 'stun:stun1.l.google.com:19302' },
+              { urls: 'stun:stun2.l.google.com:19302' },
+            ],
+          });
+
+          peerConnectionsRef.current[viewerId] = pc;
+
+          // Añadir pistas de video y audio del host
+          const currentMedia = streamRef.current || (videoRef.current && videoRef.current.srcObject);
+          if (currentMedia) {
+            currentMedia.getTracks().forEach((track) => {
+              pc.addTrack(track, currentMedia);
+            });
+          }
+
+          pc.onicecandidate = (event) => {
+            if (event.candidate) {
+              sendHostSignal(hostId, viewerId, {
+                type: 'candidate',
+                candidate: event.candidate.toJSON(),
+              });
+            }
+          };
+
+          // Escuchar respuesta del espectador
+          const unsubViewerSig = subscribeViewerSignal(hostId, viewerId, async (sig) => {
+            if (!sig) return;
+            try {
+              if (sig.type === 'answer' && pc.signalingState !== 'stable') {
+                await pc.setRemoteDescription(new RTCSessionDescription(sig));
+              } else if (sig.type === 'candidate' && sig.candidate) {
+                await pc.addIceCandidate(new RTCIceCandidate(sig.candidate));
+              }
+            } catch (err) {
+              console.warn('Error procesando señal de espectador:', err);
+            }
+          });
+
+          // Crear oferta para el espectador
+          const offer = await pc.createOffer();
+          await pc.setLocalDescription(offer);
+          await sendHostSignal(hostId, viewerId, {
+            type: 'offer',
+            sdp: offer.sdp,
+          });
+
+          pc.onconnectionstatechange = () => {
+            if (pc.connectionState === 'disconnected' || pc.connectionState === 'failed' || pc.connectionState === 'closed') {
+              try {
+                unsubViewerSig();
+                pc.close();
+              } catch (e) {}
+              delete peerConnectionsRef.current[viewerId];
+            }
+          };
+        } catch (err) {
+          console.warn('Error inicializando WebRTC para espectador:', err);
+        }
+      }
+    });
+
     return () => {
+      clearTimeout(initialCaptureTimer);
+      clearInterval(frameInterval);
       unsubComments();
       unsubDoc();
+      unsubViewers();
+
+      // Cerrar conexiones WebRTC activas
+      Object.values(peerConnectionsRef.current).forEach((pc) => {
+        try {
+          pc.close();
+        } catch (e) {}
+      });
+      peerConnectionsRef.current = {};
+
       endLiveStream(hostId);
     };
   }, [isLiveActive, hostId, currentUser, liveTitle]);

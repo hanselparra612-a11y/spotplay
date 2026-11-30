@@ -241,10 +241,13 @@ export default function App() {
     const map = {};
     (activeLiveStreams || []).forEach((live) => {
       if (live.hostId) map[String(live.hostId)] = live;
+      if (live.id) map[String(live.id)] = live;
       if (live.hostUsername) {
         const u = live.hostUsername.toLowerCase();
         map[u] = live;
         map['@' + u] = live;
+        map[u.replace(/\s+/g, '')] = live;
+        map['@' + u.replace(/\s+/g, '')] = live;
       }
       if (
         live.hostId === 'user-1794726360816' ||
@@ -270,14 +273,24 @@ export default function App() {
     if (!liveOrCreator) return;
     let target = liveOrCreator;
     if (typeof liveOrCreator === 'string') {
-      target = activeLiveMap[liveOrCreator.toLowerCase()] || activeLiveMap[liveOrCreator];
+      const cleanKey = liveOrCreator.toLowerCase();
+      target = activeLiveMap[cleanKey] || activeLiveMap[cleanKey.replace(/\s+/g, '')] || activeLiveMap[liveOrCreator];
     } else if (liveOrCreator.id && !liveOrCreator.status) {
-      target = activeLiveMap[liveOrCreator.id] || (liveOrCreator.username && activeLiveMap[liveOrCreator.username.toLowerCase()]);
+      const u = liveOrCreator.username ? liveOrCreator.username.toLowerCase() : '';
+      target =
+        activeLiveMap[String(liveOrCreator.id)] ||
+        (u && (activeLiveMap[u] || activeLiveMap[u.replace(/\s+/g, '')])) ||
+        (activeLiveStreams && activeLiveStreams.length > 0 ? activeLiveStreams[0] : null);
+    }
+    // Si target no tiene status pero hay transmisiones activas, asegurar abrir la activa
+    if ((!target || !target.status) && activeLiveStreams && activeLiveStreams.length > 0) {
+      target = activeLiveStreams[0];
     }
     if (target) {
       setActiveWatchingLive(target);
+      setIsStoriesOpen(false);
     }
-  }, [activeLiveMap]);
+  }, [activeLiveMap, activeLiveStreams]);
   const [isShareAppModalOpen, setIsShareAppModalOpen] = useState(false);
   const [isAdminOpen, setIsAdminOpen] = useState(false);
   const [isAdMobRewardedOpen, setIsAdMobRewardedOpen] = useState(false);
@@ -2860,7 +2873,20 @@ export default function App() {
               liveStream={activeWatchingLive}
               currentUser={currentUser}
               onClose={() => setActiveWatchingLive(null)}
+              onToggleFollow={handleToggleFollow}
               onFollowCreator={handleToggleFollow}
+              isFollowing={Boolean(
+                (() => {
+                  const set = new Set(loadPersistedFollows());
+                  return (
+                    set.has(activeWatchingLive.hostId) ||
+                    (activeWatchingLive.hostUsername && set.has(activeWatchingLive.hostUsername)) ||
+                    ((activeWatchingLive.hostId === 'user-1794726360816' || activeWatchingLive.hostUsername?.toLowerCase() === 'spot play' || activeWatchingLive.hostUsername?.toLowerCase() === 'leonardo') && (
+                      set.has('user-1794726360816') || set.has('spot play') || set.has('spotplay') || set.has('leonardo') || set.has('me')
+                    ))
+                  );
+                })()
+              )}
               isFollowingCreator={Boolean(
                 (() => {
                   const set = new Set(loadPersistedFollows());

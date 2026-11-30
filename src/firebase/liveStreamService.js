@@ -42,6 +42,7 @@ export async function publishLiveStream({
       status: 'active',
       viewers: 1,
       likes: 0,
+      previewFrame: null,
       startedAt: serverTimestamp(),
       updatedAt: serverTimestamp(),
     };
@@ -51,6 +52,23 @@ export async function publishLiveStream({
   } catch (error) {
     console.error('Error publicando LIVE en Firestore:', error);
     return null;
+  }
+}
+
+/**
+ * Actualiza el frame de previsualización en vivo (cámara en tiempo real)
+ */
+export async function updateLivePreviewFrame(hostId, previewFrame) {
+  if (!isFirebaseConfigured || !db || !hostId || !previewFrame) return;
+
+  try {
+    const liveDocRef = doc(db, LIVE_COLLECTION, String(hostId));
+    await updateDoc(liveDocRef, {
+      previewFrame,
+      updatedAt: serverTimestamp(),
+    });
+  } catch (error) {
+    // Silencioso para no saturar consola en transmisiones de alta frecuencia
   }
 }
 
@@ -224,6 +242,118 @@ export function subscribeLiveStreamDoc(hostId, onUpdate) {
         console.warn('Error escuchando documento de live:', err);
       }
     );
+  } catch (e) {
+    return () => {};
+  }
+}
+
+/**
+ * 📡 WebRTC Signaling: Registro de espectador en sala de LIVE
+ */
+export async function joinLiveRoomAsViewer(hostId, viewerId, viewerData = {}) {
+  if (!isFirebaseConfigured || !db || !hostId || !viewerId) return null;
+  try {
+    const viewerRef = doc(db, LIVE_COLLECTION, String(hostId), 'viewers', String(viewerId));
+    await setDoc(viewerRef, {
+      joinedAt: serverTimestamp(),
+      ...viewerData,
+    });
+    return viewerRef;
+  } catch (e) {
+    console.warn('Error al unirse a sala LIVE:', e);
+    return null;
+  }
+}
+
+/**
+ * 📡 WebRTC Signaling: Retiro de espectador de la sala
+ */
+export async function leaveLiveRoom(hostId, viewerId) {
+  if (!isFirebaseConfigured || !db || !hostId || !viewerId) return;
+  try {
+    const viewerRef = doc(db, LIVE_COLLECTION, String(hostId), 'viewers', String(viewerId));
+    await deleteDoc(viewerRef);
+  } catch (e) {}
+}
+
+/**
+ * 📡 WebRTC Signaling: El Host escucha a los espectadores que se van uniendo
+ */
+export function subscribeActiveViewers(hostId, onViewersChange) {
+  if (!isFirebaseConfigured || !db || !hostId) return () => {};
+  try {
+    const viewersCol = collection(db, LIVE_COLLECTION, String(hostId), 'viewers');
+    return onSnapshot(viewersCol, (snapshot) => {
+      const list = [];
+      snapshot.forEach((d) => list.push({ id: d.id, ...d.data() }));
+      onViewersChange(list);
+    });
+  } catch (e) {
+    return () => {};
+  }
+}
+
+/**
+ * 📡 WebRTC Signaling: Enviar señal del Host al Espectador (Offer / ICE)
+ */
+export async function sendHostSignal(hostId, viewerId, signalData) {
+  if (!isFirebaseConfigured || !db || !hostId || !viewerId) return;
+  try {
+    const sigRef = doc(db, LIVE_COLLECTION, String(hostId), 'viewers', String(viewerId), 'signals', 'hostSignal');
+    await setDoc(sigRef, {
+      ...signalData,
+      updatedAt: serverTimestamp(),
+    });
+  } catch (e) {
+    console.warn('Error enviando hostSignal:', e);
+  }
+}
+
+/**
+ * 📡 WebRTC Signaling: Enviar señal del Espectador al Host (Answer / ICE)
+ */
+export async function sendViewerSignal(hostId, viewerId, signalData) {
+  if (!isFirebaseConfigured || !db || !hostId || !viewerId) return;
+  try {
+    const sigRef = doc(db, LIVE_COLLECTION, String(hostId), 'viewers', String(viewerId), 'signals', 'viewerSignal');
+    await setDoc(sigRef, {
+      ...signalData,
+      updatedAt: serverTimestamp(),
+    });
+  } catch (e) {
+    console.warn('Error enviando viewerSignal:', e);
+  }
+}
+
+/**
+ * 📡 WebRTC Signaling: El Espectador escucha la señal del Host
+ */
+export function subscribeHostSignal(hostId, viewerId, onSignal) {
+  if (!isFirebaseConfigured || !db || !hostId || !viewerId) return () => {};
+  try {
+    const sigRef = doc(db, LIVE_COLLECTION, String(hostId), 'viewers', String(viewerId), 'signals', 'hostSignal');
+    return onSnapshot(sigRef, (docSnap) => {
+      if (docSnap.exists()) {
+        onSignal(docSnap.data());
+      }
+    });
+  } catch (e) {
+    return () => {};
+  }
+}
+
+/**
+ * 📡 WebRTC Signaling: El Host escucha la señal del Espectador
+ */
+export function subscribeViewerSignal(hostId, viewerId, onSignal) {
+  if (!isFirebaseConfigured || !db || !hostId || !viewerId) return () => {};
+  try {
+    const sigRef = doc(db, LIVE_COLLECTION, String(hostId), 'viewers', String(viewerId), 'signals', 'viewerSignal');
+    return onSnapshot(sigRef, (docSnap) => {
+      if (docSnap.exists()) {
+        onSignal(docSnap.data());
+      }
+    });
   } catch (e) {
     return () => {};
   }

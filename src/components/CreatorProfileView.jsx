@@ -155,11 +155,19 @@ export default function CreatorProfileView({
   const followingCount = typeof creator.followingCount === 'number' ? creator.followingCount : 0;
 
   // 🔴 Detección si este perfil está transmitiendo en vivo actualmente
+  const isThisCreatorLeonardo =
+    creator.id === 'user-1794726360816' ||
+    creator.id === 'me' ||
+    creator.username?.toLowerCase() === 'spot play' ||
+    creator.username?.toLowerCase() === 'spotplay' ||
+    creator.username?.toLowerCase() === 'leonardo';
+
   const isCreatorLive = Boolean(
     activeLiveMap && (
       (creator.id && activeLiveMap[String(creator.id)]) ||
       (creator.username && activeLiveMap[creator.username.toLowerCase()]) ||
-      (isCurrentUserLeonardo && (
+      (creator.username && activeLiveMap[creator.username.toLowerCase().replace(/\s+/g, '')]) ||
+      (isThisCreatorLeonardo && (
         activeLiveMap['user-1794726360816'] ||
         activeLiveMap['me'] ||
         activeLiveMap['spot play'] ||
@@ -174,10 +182,13 @@ export default function CreatorProfileView({
     ? (
       (creator.id && activeLiveMap[String(creator.id)]) ||
       (creator.username && activeLiveMap[creator.username.toLowerCase()]) ||
+      (creator.username && activeLiveMap[creator.username.toLowerCase().replace(/\s+/g, '')]) ||
       activeLiveMap['user-1794726360816'] ||
       activeLiveMap['me'] ||
       activeLiveMap['spot play'] ||
-      activeLiveMap['@spot play']
+      activeLiveMap['@spot play'] ||
+      activeLiveMap['spotplay'] ||
+      activeLiveMap['leonardo']
     )
     : null;
 
@@ -222,8 +233,8 @@ export default function CreatorProfileView({
         <div className="relative mb-3">
           <div
             onClick={() => {
-              if (isCreatorLive && liveStreamData && onOpenLiveViewer) {
-                onOpenLiveViewer(liveStreamData);
+              if (isCreatorLive && onOpenLiveViewer) {
+                onOpenLiveViewer(liveStreamData || creator);
               }
             }}
             className={
@@ -248,8 +259,8 @@ export default function CreatorProfileView({
           {isCreatorLive ? (
             <button
               onClick={() => {
-                if (liveStreamData && onOpenLiveViewer) {
-                  onOpenLiveViewer(liveStreamData);
+                if (onOpenLiveViewer) {
+                  onOpenLiveViewer(liveStreamData || creator);
                 }
               }}
               className="absolute -bottom-2 left-1/2 -translate-x-1/2 px-2.5 py-0.5 rounded-full bg-gradient-to-r from-red-600 to-pink-600 text-white text-[10px] font-black uppercase tracking-wider border-2 border-black shadow-lg animate-pulse flex items-center gap-1 cursor-pointer active:scale-95"
@@ -272,7 +283,7 @@ export default function CreatorProfileView({
         {/* 🔴 Botón destacado para unirse al LIVE si el creador está transmitiendo */}
         {isCreatorLive && (
           <button
-            onClick={() => onOpenLiveViewer && onOpenLiveViewer(liveStreamData)}
+            onClick={() => onOpenLiveViewer && onOpenLiveViewer(liveStreamData || creator)}
             className="w-full max-w-xs mb-3 py-2.5 px-4 rounded-2xl bg-gradient-to-r from-red-600 via-pink-600 to-amber-500 text-white font-black text-xs uppercase tracking-wider flex items-center justify-center gap-2 shadow-[0_0_20px_rgba(239,68,68,0.7)] animate-pulse cursor-pointer active:scale-95 border border-white/20"
           >
             <span className="w-2 h-2 rounded-full bg-white animate-ping" />

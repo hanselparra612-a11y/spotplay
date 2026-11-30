@@ -9,12 +9,24 @@ export default function StoriesBar({
   return (
     <div className="w-full px-3 py-1 flex items-center gap-3 overflow-x-auto no-scrollbar pointer-events-auto select-none">
       {creators.map((creator, idx) => {
+        const isLeonardo =
+          creator.id === 'user-1794726360816' ||
+          creator.id === 'me' ||
+          creator.username?.toLowerCase() === 'spot play' ||
+          creator.username?.toLowerCase() === 'spotplay' ||
+          creator.username?.toLowerCase() === 'leonardo';
+
         const isLive = Boolean(
           activeLiveMap && (
             (creator.id && activeLiveMap[String(creator.id)]) ||
             (creator.username && activeLiveMap[creator.username.toLowerCase()]) ||
-            ((creator.id === 'user-1794726360816' || creator.username?.toLowerCase() === 'spot play' || creator.username?.toLowerCase() === 'leonardo') && (
-              activeLiveMap['user-1794726360816'] || activeLiveMap['spot play'] || activeLiveMap['leonardo'] || activeLiveMap['me']
+            (creator.username && activeLiveMap[creator.username.toLowerCase().replace(/\s+/g, '')]) ||
+            (isLeonardo && (
+              activeLiveMap['user-1794726360816'] ||
+              activeLiveMap['spot play'] ||
+              activeLiveMap['spotplay'] ||
+              activeLiveMap['leonardo'] ||
+              activeLiveMap['me']
             ))
           )
         );
@@ -23,14 +35,18 @@ export default function StoriesBar({
           ? (
             (creator.id && activeLiveMap[String(creator.id)]) ||
             (creator.username && activeLiveMap[creator.username.toLowerCase()]) ||
+            (creator.username && activeLiveMap[creator.username.toLowerCase().replace(/\s+/g, '')]) ||
             activeLiveMap['user-1794726360816'] ||
-            activeLiveMap['spot play']
+            activeLiveMap['spot play'] ||
+            activeLiveMap['spotplay'] ||
+            activeLiveMap['leonardo'] ||
+            activeLiveMap['me']
           )
           : null;
 
         const handleClick = () => {
-          if (isLive && liveData && onOpenLiveViewer) {
-            onOpenLiveViewer(liveData);
+          if (isLive && onOpenLiveViewer) {
+            onOpenLiveViewer(liveData || creator);
           } else if (onSelectCreator) {
             onSelectCreator(creator);
           }

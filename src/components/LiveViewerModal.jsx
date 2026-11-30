@@ -1,10 +1,15 @@
 import React, { useState, useEffect, useRef } from 'react';
-import { X, Heart, Send, Gift, UserPlus, Check, Users, Sparkles, Volume2, VolumeX, ShieldCheck } from 'lucide-react';
+import { X, Heart, Send, Gift, Users, Volume2, VolumeX, ShieldCheck, Radio, Wifi } from 'lucide-react';
 import {
   subscribeLiveComments,
   sendLiveComment,
   incrementLiveLikes,
   updateLiveViewers,
+  subscribeLiveStreamDoc,
+  joinLiveRoomAsViewer,
+  leaveLiveRoom,
+  subscribeHostSignal,
+  sendViewerSignal,
 } from '../firebase/liveStreamService';
 import GiftsDrawer from './GiftsDrawer';
 
@@ -14,7 +19,9 @@ export default function LiveViewerModal({
   currentUser,
   onClose,
   onToggleFollow,
+  onFollowCreator,
   isFollowing = false,
+  isFollowingCreator = false,
   onOpenGifts,
 }) {
   const [comments, setComments] = useState([]);
@@ -24,33 +31,131 @@ export default function LiveViewerModal({
   const [isGiftsOpen, setIsGiftsOpen] = useState(false);
   const [isMuted, setIsMuted] = useState(false);
   const [streamEnded, setStreamEnded] = useState(false);
+  const [liveDocData, setLiveDocData] = useState(null);
+  const [isWebRtcConnected, setIsWebRtcConnected] = useState(false);
+  const [viewerSessionId] = useState(() => `viewer_${Date.now()}_${Math.random().toString(36).substring(2, 7)}`);
+
+  const remoteVideoRef = useRef(null);
+  const peerConnectionRef = useRef(null);
   const commentsEndRef = useRef(null);
 
-  const hostId = liveStream?.hostId || liveStream?.id;
-  const hostUsername = liveStream?.hostUsername || 'creador';
-  const hostName = liveStream?.hostName || 'Spot Play';
-  const hostAvatar = liveStream?.hostAvatar || '/icon-512.png';
-  const liveTitle = liveStream?.title || '¡En Vivo en Spot Play! 🔴';
-  const viewers = liveStream?.viewers || 1;
+  const effectiveOnToggleFollow = onToggleFollow || onFollowCreator;
+  const effectiveIsFollowing = isFollowing || isFollowingCreator;
 
-  // Escuchar comentarios en tiempo real desde Firestore
+  const hostId = liveStream?.hostId || liveStream?.id;
+  const hostUsername = liveDocData?.hostUsername || liveStream?.hostUsername || 'creador';
+  const hostName = liveDocData?.hostName || liveStream?.hostName || 'Spot Play';
+  const hostAvatar = liveDocData?.hostAvatar || liveStream?.hostAvatar || '/icon-512.png';
+  const liveTitle = liveDocData?.title || liveStream?.title || '¡En Vivo en Spot Play! 🔴';
+  const viewers = Math.max(1, liveDocData?.viewers || liveStream?.viewers || 1);
+  const previewFrame = liveDocData?.previewFrame || null;
+
+  // 1. Escuchar datos en tiempo real del documento del LIVE (Preview frame, viewers, likes, estado)
   useEffect(() => {
     if (!isOpen || !hostId) return;
 
     // Reportar entrada de espectador
     updateLiveViewers(hostId, 1);
 
-    const unsubscribe = subscribeLiveComments(hostId, (newComments) => {
+    const unsubDoc = subscribeLiveStreamDoc(hostId, (docData) => {
+      if (!docData || docData.status !== 'active') {
+        setStreamEnded(true);
+      } else {
+        setLiveDocData(docData);
+        if (typeof docData.likes === 'number') setLikesCount(docData.likes);
+      }
+    });
+
+    const unsubComments = subscribeLiveComments(hostId, (newComments) => {
       if (newComments && newComments.length > 0) {
         setComments(newComments);
       }
     });
 
     return () => {
-      unsubscribe();
+      unsubDoc();
+      unsubComments();
       updateLiveViewers(hostId, -1);
     };
   }, [isOpen, hostId]);
+
+  // 2. 📡 WebRTC: Conectar video y audio en tiempo real directamente desde la cámara del streamer
+  useEffect(() => {
+    if (!isOpen || !hostId) return;
+
+    let pc = null;
+    let unsubSignal = () => {};
+
+    const initWebRTC = async () => {
+      try {
+        await joinLiveRoomAsViewer(hostId, viewerSessionId, {
+          username: currentUser?.username || 'espectador',
+        });
+
+        pc = new RTCPeerConnection({
+          iceServers: [
+            { urls: 'stun:stun.l.google.com:19302' },
+            { urls: 'stun:stun1.l.google.com:19302' },
+            { urls: 'stun:stun2.l.google.com:19302' },
+          ],
+        });
+        peerConnectionRef.current = pc;
+
+        pc.ontrack = (event) => {
+          if (remoteVideoRef.current && event.streams && event.streams[0]) {
+            remoteVideoRef.current.srcObject = event.streams[0];
+            remoteVideoRef.current.play().catch(() => {});
+            setIsWebRtcConnected(true);
+          }
+        };
+
+        pc.onicecandidate = (event) => {
+          if (event.candidate) {
+            sendViewerSignal(hostId, viewerSessionId, {
+              type: 'candidate',
+              candidate: event.candidate.toJSON(),
+            });
+          }
+        };
+
+        // Escuchar señal del Host (Offer e ICE)
+        unsubSignal = subscribeHostSignal(hostId, viewerSessionId, async (sig) => {
+          if (!sig || !pc) return;
+          try {
+            if (sig.type === 'offer') {
+              await pc.setRemoteDescription(new RTCSessionDescription(sig));
+              const answer = await pc.createAnswer();
+              await pc.setLocalDescription(answer);
+              await sendViewerSignal(hostId, viewerSessionId, {
+                type: 'answer',
+                sdp: answer.sdp,
+              });
+            } else if (sig.type === 'candidate' && sig.candidate) {
+              await pc.addIceCandidate(new RTCIceCandidate(sig.candidate));
+            }
+          } catch (e) {
+            console.warn('Error en señal WebRTC de espectador:', e);
+          }
+        });
+      } catch (err) {
+        console.warn('Error conectando WebRTC viewer:', err);
+      }
+    };
+
+    initWebRTC();
+
+    return () => {
+      unsubSignal();
+      leaveLiveRoom(hostId, viewerSessionId);
+      if (pc) {
+        try {
+          pc.close();
+        } catch (e) {}
+      }
+      peerConnectionRef.current = null;
+      setIsWebRtcConnected(false);
+    };
+  }, [isOpen, hostId, viewerSessionId, currentUser]);
 
   // Auto-scroll en comentarios
   useEffect(() => {
@@ -58,13 +163,6 @@ export default function LiveViewerModal({
       commentsEndRef.current.scrollIntoView({ behavior: 'smooth' });
     }
   }, [comments]);
-
-  // Si la transmisión en vivo se cierra desde el servidor
-  useEffect(() => {
-    if (!liveStream && isOpen) {
-      setStreamEnded(true);
-    }
-  }, [liveStream, isOpen]);
 
   const handleSendComment = async (e) => {
     if (e) e.preventDefault();
@@ -101,46 +199,81 @@ export default function LiveViewerModal({
 
   return (
     <div className="fixed inset-0 z-50 bg-black flex flex-col justify-between overflow-hidden select-none animate-in fade-in duration-200">
-      {/* 🔴 ESCENARIO DE TRANSMISIÓN EN VIVO (Simulación interactiva y ambientación de estudio) */}
+      {/* 🔴 ESCENARIO DE TRANSMISIÓN EN VIVO REAL (Video WebRTC + Frame de Cámara en Vivo) */}
       <div
         onClick={handleScreenTapLike}
-        className="absolute inset-0 bg-gradient-to-b from-[#140b22] via-[#07090e] to-[#040608] flex items-center justify-center cursor-pointer overflow-hidden"
+        className="absolute inset-0 bg-black flex items-center justify-center cursor-pointer overflow-hidden"
       >
-        {/* Iluminación Dinámica de Estudio */}
-        <div className="absolute -top-32 -left-32 w-96 h-96 bg-purple-600/30 rounded-full blur-[140px] animate-pulse pointer-events-none" />
-        <div className="absolute -bottom-32 -right-32 w-96 h-96 bg-[#FE2C55]/25 rounded-full blur-[140px] animate-pulse pointer-events-none" style={{ animationDelay: '1.5s' }} />
+        {/* 1. Video en vivo continuo por WebRTC */}
+        <video
+          ref={remoteVideoRef}
+          autoPlay
+          playsInline
+          muted={isMuted}
+          className={`absolute inset-0 w-full h-full object-cover transition-opacity duration-300 ${
+            isWebRtcConnected ? 'opacity-100 z-10' : 'opacity-0 z-0'
+          }`}
+        />
 
-        {/* Avatar Central del Creador Transmitiendo */}
-        <div className="flex flex-col items-center gap-4 z-10 pointer-events-none">
-          <div className="relative">
-            <div className="w-32 h-32 rounded-full p-1 bg-gradient-to-tr from-amber-400 via-[#FE2C55] to-purple-600 shadow-[0_0_35px_rgba(254,44,85,0.6)] animate-pulse">
-              <img
-                src={hostAvatar}
-                alt={hostUsername}
-                className="w-full h-full rounded-full object-cover border-2 border-black"
-                onError={(e) => {
-                  e.currentTarget.onerror = null;
-                  e.currentTarget.src = '/icon-512.png';
-                }}
-              />
+        {/* 2. Frame de cámara en vivo en alta fidelidad (Instantáneo mientras conecta WebRTC o respaldo HD) */}
+        {previewFrame && (
+          <img
+            src={previewFrame}
+            alt="Transmisión en vivo"
+            className={`absolute inset-0 w-full h-full object-cover transition-opacity duration-300 ${
+              isWebRtcConnected ? 'opacity-0 z-0' : 'opacity-100 z-10'
+            }`}
+          />
+        )}
+
+        {/* 3. Iluminación y estado de carga si la señal está iniciando */}
+        {!isWebRtcConnected && !previewFrame && (
+          <div className="absolute inset-0 bg-gradient-to-b from-[#140b22] via-[#07090e] to-[#040608] flex items-center justify-center">
+            <div className="absolute -top-32 -left-32 w-96 h-96 bg-purple-600/30 rounded-full blur-[140px] animate-pulse pointer-events-none" />
+            <div className="absolute -bottom-32 -right-32 w-96 h-96 bg-[#FE2C55]/25 rounded-full blur-[140px] animate-pulse pointer-events-none" style={{ animationDelay: '1.5s' }} />
+
+            <div className="flex flex-col items-center gap-4 z-10 pointer-events-none">
+              <div className="relative">
+                <div className="w-28 h-28 rounded-full p-1 bg-gradient-to-tr from-amber-400 via-[#FE2C55] to-purple-600 shadow-[0_0_35px_rgba(254,44,85,0.6)] animate-pulse">
+                  <img
+                    src={hostAvatar}
+                    alt={hostUsername}
+                    className="w-full h-full rounded-full object-cover border-2 border-black"
+                    onError={(e) => {
+                      e.currentTarget.onerror = null;
+                      e.currentTarget.src = '/icon-512.png';
+                    }}
+                  />
+                </div>
+                <span className="absolute -bottom-2 left-1/2 -translate-x-1/2 bg-gradient-to-r from-red-600 to-pink-600 text-white font-black text-[9px] uppercase tracking-wider px-2 py-0.5 rounded-full shadow-lg border border-black flex items-center gap-1 whitespace-nowrap">
+                  <span className="w-1.5 h-1.5 rounded-full bg-white animate-ping" />
+                  <span>CONECTANDO</span>
+                </span>
+              </div>
+
+              <div className="text-center">
+                <h3 className="text-white text-base font-black drop-shadow flex items-center justify-center gap-1.5">
+                  <span>{hostName}</span>
+                  <ShieldCheck size={15} className="text-[#ffb800] fill-[#ffb800]/20" />
+                </h3>
+                <p className="text-xs text-[#ffb800] font-bold">@{hostUsername}</p>
+                <div className="flex items-center justify-center gap-1.5 mt-2 px-3 py-1 rounded-full bg-black/60 border border-white/10 text-[11px] text-zinc-300">
+                  <Radio size={12} className="text-red-500 animate-pulse" />
+                  <span>Sintonizando cámara en vivo...</span>
+                </div>
+              </div>
             </div>
-            <span className="absolute -bottom-2 left-1/2 -translate-x-1/2 bg-gradient-to-r from-red-600 to-pink-600 text-white font-black text-[10px] uppercase tracking-wider px-2.5 py-0.5 rounded-full shadow-lg border border-black flex items-center gap-1">
-              <span className="w-2 h-2 rounded-full bg-white animate-ping" />
-              <span>EN VIVO</span>
-            </span>
           </div>
+        )}
 
-          <div className="text-center">
-            <h3 className="text-white text-lg font-black drop-shadow flex items-center justify-center gap-1.5">
-              <span>{hostName}</span>
-              <ShieldCheck size={16} className="text-[#ffb800] fill-[#ffb800]/20" />
-            </h3>
-            <p className="text-xs text-[#ffb800] font-bold">@{hostUsername}</p>
-            <p className="text-xs text-zinc-300 mt-2 max-w-xs font-medium px-4 py-1.5 rounded-full bg-black/40 backdrop-blur-md border border-white/10">
-              {liveTitle}
-            </p>
+        {/* Badge flotante de señal en vivo activa sobre el video */}
+        {(isWebRtcConnected || previewFrame) && (
+          <div className="absolute top-16 left-3.5 z-20 pointer-events-none flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-black/55 backdrop-blur-md border border-white/15 text-[10px] text-white font-black shadow-md">
+            <span className="w-2 h-2 rounded-full bg-red-500 animate-ping" />
+            <span className="text-red-400 uppercase tracking-wider">CÁMARA EN VIVO</span>
+            {isWebRtcConnected && <Wifi size={11} className="text-emerald-400 ml-1" />}
           </div>
-        </div>
+        )}
 
         {/* 💖 Corazones flotantes interactivos al tocar la pantalla */}
         {floatingHearts.map((h) => (
@@ -155,8 +288,8 @@ export default function LiveViewerModal({
       </div>
 
       {/* 👑 CABECERA DEL LIVE (Host Info, Espectadores y Salida) */}
-      <div className="relative z-20 flex items-center justify-between p-3.5 pt-[max(12px,env(safe-area-inset-top,12px))] bg-gradient-to-b from-black/80 to-transparent">
-        <div className="flex items-center gap-2 bg-black/60 backdrop-blur-md p-1.5 pr-3 rounded-full border border-white/15">
+      <div className="relative z-20 flex items-center justify-between p-3.5 pt-[max(12px,env(safe-area-inset-top,12px))] bg-gradient-to-b from-black/85 via-black/40 to-transparent">
+        <div className="flex items-center gap-2 bg-black/60 backdrop-blur-md p-1.5 pr-3 rounded-full border border-white/15 shadow-lg">
           <img
             src={hostAvatar}
             alt={hostUsername}
@@ -173,22 +306,32 @@ export default function LiveViewerModal({
                 LIVE
               </span>
             </div>
-            <div className="flex items-center gap-1 text-[10px] text-zinc-300">
-              <Users size={11} className="text-amber-400" />
-              <span>{viewers} espectadores</span>
+            <div className="flex items-center gap-1.5 text-[10px] text-zinc-300">
+              <span className="flex items-center gap-0.5 text-amber-400 font-bold">
+                <Users size={11} />
+                <span>{viewers}</span>
+              </span>
+              <span>•</span>
+              <span className="flex items-center gap-0.5 text-pink-400 font-bold">
+                <Heart size={10} className="fill-pink-400" />
+                <span>{likesCount}</span>
+              </span>
             </div>
           </div>
 
-          {onToggleFollow && currentUser?.id !== hostId && (
+          {effectiveOnToggleFollow && currentUser?.id !== hostId && (
             <button
-              onClick={() => onToggleFollow(hostId, hostUsername)}
+              onClick={(e) => {
+                e.stopPropagation();
+                effectiveOnToggleFollow(hostId, hostUsername);
+              }}
               className={`ml-1 px-2.5 py-1 rounded-full text-[10px] font-black transition-all cursor-pointer ${
-                isFollowing
+                effectiveIsFollowing
                   ? 'bg-zinc-700 text-zinc-300'
                   : 'bg-gradient-to-r from-red-600 to-pink-600 text-white shadow-[0_0_8px_rgba(254,44,85,0.6)]'
               }`}
             >
-              {isFollowing ? 'Siguiendo' : '+ Seguir'}
+              {effectiveIsFollowing ? 'Siguiendo' : '+ Seguir'}
             </button>
           )}
         </div>
@@ -196,7 +339,7 @@ export default function LiveViewerModal({
         <div className="flex items-center gap-2">
           <button
             onClick={() => setIsMuted(!isMuted)}
-            className="w-8 h-8 rounded-full bg-black/60 backdrop-blur-md border border-white/15 text-white flex items-center justify-center cursor-pointer"
+            className="w-8 h-8 rounded-full bg-black/60 backdrop-blur-md border border-white/15 text-white flex items-center justify-center cursor-pointer shadow-md"
             title={isMuted ? 'Desmutear' : 'Mutear'}
           >
             {isMuted ? <VolumeX size={15} /> : <Volume2 size={15} />}
@@ -204,7 +347,7 @@ export default function LiveViewerModal({
 
           <button
             onClick={onClose}
-            className="w-8 h-8 rounded-full bg-black/60 backdrop-blur-md border border-white/15 text-white hover:bg-white/20 flex items-center justify-center cursor-pointer"
+            className="w-8 h-8 rounded-full bg-black/60 backdrop-blur-md border border-white/15 text-white hover:bg-white/20 flex items-center justify-center cursor-pointer shadow-md"
             title="Salir de la transmisión"
           >
             <X size={18} />
@@ -219,7 +362,7 @@ export default function LiveViewerModal({
           {comments.map((c, i) => (
             <div
               key={c.id || i}
-              className="bg-black/55 backdrop-blur-md px-3 py-1.5 rounded-2xl border border-white/10 text-xs text-white max-w-[85%] animate-in fade-in duration-150 inline-block"
+              className="bg-black/65 backdrop-blur-md px-3 py-1.5 rounded-2xl border border-white/10 text-xs text-white max-w-[85%] animate-in fade-in duration-150 inline-block shadow"
             >
               <span className={`font-black mr-1.5 ${c.isHost ? 'text-amber-400' : 'text-cyan-300'}`}>
                 @{c.user}{c.isHost ? ' (Creador):' : ':'}
@@ -232,7 +375,7 @@ export default function LiveViewerModal({
 
         {/* 🎛️ BARRA DE INTERACCIÓN INFERIOR */}
         <div className="flex items-center gap-2 pt-1">
-          <form onSubmit={handleSendComment} className="flex-1 flex items-center gap-1.5 bg-black/70 backdrop-blur-md rounded-full border border-white/20 px-3 py-1.5">
+          <form onSubmit={handleSendComment} className="flex-1 flex items-center gap-1.5 bg-black/70 backdrop-blur-md rounded-full border border-white/20 px-3 py-1.5 shadow">
             <input
               type="text"
               value={newComment}
