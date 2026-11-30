@@ -23,7 +23,6 @@ import {
 import { formatNumber, formatTime, formatCOP, normalizeWhatsAppNumber, normalizeTelegramUser, getTelegramLink, buildProductOrderMessage } from '../utils/format';
 import { resolveMediaUrl } from '../utils/apiUrl';
 import { getVideoBlobFromIndexedDB } from '../utils/videoDB';
-import ReactionsTray from './ReactionsTray';
 import { CURRENT_USER } from '../data/mockVideos';
 
 function VideoCard({
@@ -152,8 +151,6 @@ function VideoCard({
   const [isBuffering, setIsBuffering] = useState(false);
   const [floatingHearts, setFloatingHearts] = useState([]);
   const [progress, setProgress] = useState(0);
-  const [showReactions, setShowReactions] = useState(false);
-  const [activeReactionEmoji, setActiveReactionEmoji] = useState(null);
   const [isCinemaMode, setIsCinemaMode] = useState(false);
   const [isFrameReady, setIsFrameReady] = useState(false);
   const rawPoster = video.cover || video.thumbnail || (video.id ? `/uploads/thumbnails/${video.id}.jpg` : '');
@@ -197,7 +194,6 @@ function VideoCard({
   const isPlayPendingRef = useRef(false);
   const lastTapRef = useRef(0);
   const singleTapTimerRef = useRef(null);
-  const likeHoldTimerRef = useRef(null);
   const idleTimerRef = useRef(null);
 
   // 🎬 Reset Auto-Fade Timer (Modo Cine)
@@ -206,7 +202,7 @@ function VideoCard({
     if (idleTimerRef.current) {
       clearTimeout(idleTimerRef.current);
     }
-    if (isPlaying && !showReactions) {
+    if (isPlaying) {
       idleTimerRef.current = setTimeout(() => {
         setIsCinemaMode(true);
       }, 2200);
@@ -223,7 +219,7 @@ function VideoCard({
     return () => {
       if (idleTimerRef.current) clearTimeout(idleTimerRef.current);
     };
-  }, [isPlaying, showReactions]);
+  }, [isPlaying]);
 
   // Play / Pause continuo y ultra fluido basado ÚNICAMENTE en isActive (Sin pausas al cambiar volumen ni re-renders)
   useEffect(() => {
@@ -820,67 +816,28 @@ function VideoCard({
           ) : null}
         </div>
 
-        {/* Like Button with Hold-to-React */}
+        {/* Like Button (Directo, Instantáneo estilo TikTok) */}
         <div className="relative flex flex-col items-center">
           <button
-            onPointerDown={(e) => {
-              e.stopPropagation();
-              likeHoldTimerRef.current = setTimeout(() => {
-                setShowReactions(true);
-              }, 300);
-            }}
-            onPointerUp={(e) => {
-              e.stopPropagation();
-              if (likeHoldTimerRef.current) {
-                clearTimeout(likeHoldTimerRef.current);
-              }
-            }}
             onClick={(e) => {
               e.stopPropagation();
-              if (!showReactions) {
-                onToggleLike(video.id);
-              }
+              onToggleLike(video.id);
             }}
-            className="w-8 h-8 flex items-center justify-center transition-transform active:scale-75 text-white hover:text-white/80"
+            className="w-8 h-8 flex items-center justify-center transition-transform active:scale-75 text-white hover:text-white/80 cursor-pointer"
+            title={video.isLiked ? 'Ya no me gusta' : 'Me gusta'}
           >
-            {activeReactionEmoji ? (
-              <span className="text-2xl animate-bounce">{activeReactionEmoji}</span>
-            ) : (
-              <Heart
-                size={24}
-                className={`transition-colors drop-shadow-[0_1px_3px_rgba(0,0,0,0.8)] stroke-[2.2] ${
-                  video.isLiked
-                    ? 'fill-[#FE2C55] text-[#FE2C55] scale-110 animate-bounce drop-shadow-[0_0_12px_rgba(254,44,85,0.7)]'
-                    : 'text-white hover:text-white/80'
-                }`}
-              />
-            )}
+            <Heart
+              size={24}
+              className={`transition-colors drop-shadow-[0_1px_3px_rgba(0,0,0,0.8)] stroke-[2.2] ${
+                video.isLiked
+                  ? 'fill-[#FE2C55] text-[#FE2C55] scale-110 animate-bounce drop-shadow-[0_0_12px_rgba(254,44,85,0.7)]'
+                  : 'text-white hover:text-white/80'
+              }`}
+            />
           </button>
           <span className="text-[10px] font-bold text-white drop-shadow-[0_1px_2px_rgba(0,0,0,0.9)]">
             {formatNumber(video.stats?.likes || 0)}
           </span>
-
-          {/* Reactions Tray Drawer */}
-          <ReactionsTray
-            isOpen={showReactions}
-            onClose={() => setShowReactions(false)}
-            onSelectReaction={(r) => {
-              setActiveReactionEmoji(r.emoji);
-              setShowReactions(false);
-              if (!video.isLiked) {
-                onToggleLike(video.id);
-              }
-              // Spawn floating reaction
-              const reactionId = 'react-' + Date.now();
-              setFloatingHearts((prev) => [
-                ...prev,
-                { id: reactionId, x: window.innerWidth * 0.16, y: window.innerHeight * 0.32, emoji: r.emoji },
-              ]);
-              setTimeout(() => {
-                setFloatingHearts((prev) => prev.filter((h) => h.id !== reactionId));
-              }, 1200);
-            }}
-          />
         </div>
 
         {/* Comment Button (Muestra la cantidad EXACTA Y REAL de comentarios y respuestas) */}
