@@ -4,6 +4,7 @@ import {
   X,
   Radio,
   Eye,
+  Users,
   Gift,
   Heart,
   MessageCircle,
@@ -47,6 +48,7 @@ import {
   addHostCandidate,
   subscribeViewerCandidates,
   keepLiveHeartbeat,
+  incrementLiveLikes,
   RTC_ICE_SERVERS,
   createSafeIceCandidate,
 } from '../firebase/liveStreamService';
@@ -61,6 +63,9 @@ export default function LiveStreamModal({
   const [facingMode, setFacingMode] = useState('user');
   const [isMuted, setIsMuted] = useState(false);
   const [viewers, setViewers] = useState(0);
+  const [peakViewers, setPeakViewers] = useState(1);
+  const [likesCount, setLikesCount] = useState(0);
+  const [floatingHearts, setFloatingHearts] = useState([]);
   const [liveSeconds, setLiveSeconds] = useState(0);
   const [comments, setComments] = useState([
     {
@@ -98,6 +103,33 @@ export default function LiveStreamModal({
   // Registrar interacción viva para el sensor de inactividad
   const recordActivity = () => {
     lastActivityRef.current = Date.now();
+  };
+
+  // 💖 Efecto de corazones flotantes interactivos (Estilo TikTok / Instagram LIVE)
+  const triggerFloatingHeart = (x, y) => {
+    const heartId = `${Date.now()}-${Math.random()}`;
+    const newHeart = { id: heartId, x, y };
+    setFloatingHearts((prev) => [...prev.slice(-30), newHeart]);
+    setTimeout(() => {
+      setFloatingHearts((prev) => prev.filter((h) => h.id !== heartId));
+    }, 1600);
+  };
+
+  const triggerRandomFloatingHeart = () => {
+    const randomX = Math.floor(window.innerWidth * (0.60 + Math.random() * 0.3));
+    const randomY = Math.floor(window.innerHeight * (0.55 + Math.random() * 0.3));
+    triggerFloatingHeart(randomX, randomY);
+  };
+
+  const handleHostTapLike = (e) => {
+    if (e.target.closest('button') || e.target.closest('input')) return;
+    recordActivity();
+    const rect = e.currentTarget.getBoundingClientRect();
+    const x = e.clientX - rect.left;
+    const y = e.clientY - rect.top;
+    triggerFloatingHeart(x, y);
+    setLikesCount((prev) => prev + 1);
+    incrementLiveLikes(hostId, 1);
   };
 
   // Interacciones avanzadas
@@ -187,8 +219,23 @@ export default function LiveStreamModal({
     });
 
     const unsubDoc = subscribeLiveStreamDoc(hostId, (liveDoc) => {
-      if (liveDoc && typeof liveDoc.viewers === 'number') {
-        setViewers(Math.max(1, liveDoc.viewers));
+      if (!liveDoc) return;
+      if (typeof liveDoc.viewers === 'number') {
+        const count = Math.max(1, liveDoc.viewers);
+        setViewers((prev) => Math.max(prev, count));
+        setPeakViewers((prev) => Math.max(prev, count));
+      }
+      if (typeof liveDoc.likes === 'number') {
+        setLikesCount((prev) => {
+          const newLikes = liveDoc.likes;
+          if (newLikes > prev) {
+            const diff = Math.min(newLikes - prev, 8);
+            for (let i = 0; i < diff; i++) {
+              setTimeout(triggerRandomFloatingHeart, i * 120);
+            }
+          }
+          return newLikes;
+        });
       }
     });
 
@@ -239,6 +286,11 @@ export default function LiveStreamModal({
 
     // 📡 WebRTC Signaling: Conectar video y audio en vivo P2P a los espectadores a 30fps fluidos
     const unsubViewers = subscribeActiveViewers(hostId, async (viewerList) => {
+      if (Array.isArray(viewerList)) {
+        const activeCount = Math.max(1, viewerList.length);
+        setViewers(activeCount);
+        setPeakViewers((prev) => Math.max(prev, activeCount));
+      }
       for (const v of viewerList) {
         const viewerId = v.id;
         if (!viewerId || peerConnectionsRef.current[viewerId]) continue;
@@ -604,6 +656,9 @@ export default function LiveStreamModal({
     setAdmobBonusCoins(0);
     setGiftsReceivedCount(0);
     setViewers(0);
+    setPeakViewers(1);
+    setLikesCount(0);
+    setFloatingHearts([]);
     setComments([
       { user: 'sistema', text: '🔴 Transmisión iniciada. El chat está listo.', avatar: null, isSystem: true }
     ]);
@@ -832,7 +887,10 @@ export default function LiveStreamModal({
   return (
     <div className="fixed inset-0 z-50 bg-black flex flex-col justify-between overflow-hidden select-none animate-in fade-in duration-200">
       {/* 📹 Video Stream de la Cámara */}
-      <div className="absolute inset-0 bg-zinc-950 flex items-center justify-center overflow-hidden">
+      <div 
+        onClick={isLiveActive ? handleHostTapLike : undefined}
+        className="absolute inset-0 bg-zinc-950 flex items-center justify-center overflow-hidden cursor-pointer"
+      >
         {/* El elemento video SIEMPRE permanece en el DOM y en pantalla vertical 100% llena (object-cover) */}
         <video
           ref={videoRef}
@@ -850,6 +908,17 @@ export default function LiveStreamModal({
             stream ? 'opacity-100' : 'opacity-0'
           }`}
         />
+
+        {/* 💖 Corazones flotantes interactivos al recibir likes en tiempo real */}
+        {floatingHearts.map((h) => (
+          <div
+            key={h.id}
+            style={{ left: h.x - 14, top: h.y - 14 }}
+            className="absolute pointer-events-none text-[#FE2C55] animate-float-heart drop-shadow-[0_0_10px_rgba(254,44,85,0.8)] z-30"
+          >
+            <Heart size={32} className="fill-[#FE2C55]" />
+          </div>
+        ))}
 
         {/* Notificación flotante de ajuste de cámara */}
         {showZoomToast && (
@@ -1042,12 +1111,24 @@ export default function LiveStreamModal({
               </div>
             </div>
 
-            {/* Acciones Derecha: Espectadores + Botón Finalizar Destacado */}
-            <div className="flex items-center gap-2 shrink-0">
-              {/* Espectadores */}
-              <div className="flex items-center gap-1 px-2.5 py-1 rounded-full bg-black/60 backdrop-blur-md border border-white/15 text-white text-xs font-bold shadow-sm">
-                <Eye size={13} className="text-cyan-400" />
+            {/* Acciones Derecha: Espectadores + Likes + Botón Finalizar Destacado */}
+            <div className="flex items-center gap-1.5 shrink-0">
+              {/* Espectadores en vivo */}
+              <div 
+                className="flex items-center gap-1 px-2.5 py-1 rounded-full bg-black/60 backdrop-blur-md border border-white/15 text-white text-xs font-bold shadow-sm"
+                title="Espectadores conectados en vivo"
+              >
+                <Users size={13} className="text-cyan-400" />
                 <span>{formatNumber(viewers)}</span>
+              </div>
+
+              {/* Likes / Corazones recibidos en vivo */}
+              <div 
+                className="flex items-center gap-1 px-2.5 py-1 rounded-full bg-black/60 backdrop-blur-md border border-pink-500/30 text-white text-xs font-bold shadow-sm"
+                title="Me gusta recibidos en vivo"
+              >
+                <Heart size={13} className="text-[#FE2C55] fill-[#FE2C55] animate-pulse" />
+                <span className="font-extrabold text-pink-300">{formatNumber(likesCount)}</span>
               </div>
 
               {/* Botón Finalizar Rojo (100% visible, amplio, seguro y sin recortes) */}
@@ -1360,17 +1441,17 @@ export default function LiveStreamModal({
                 </span>
               </div>
 
-              {/* Bono AdMob por Audiencia Activa */}
+              {/* Me Gusta / Corazones Recibidos */}
               <div className="p-2.5 rounded-xl bg-white/5 border border-white/10 flex flex-col items-center">
                 <span className="text-[10px] font-bold text-zinc-400 flex items-center gap-1">
-                  <Tv size={11} className="text-cyan-400" />
-                  Bono AdMob LIVE
+                  <Heart size={11} className="text-[#FE2C55] fill-[#FE2C55]" />
+                  Likes Recibidos
                 </span>
-                <span className="text-sm font-black text-cyan-300 mt-0.5 font-mono">
-                  +{admobBonusCoins} 🪙
+                <span className="text-sm font-black text-pink-300 mt-0.5 font-mono">
+                  {formatNumber(likesCount)} ❤️
                 </span>
                 <span className="text-[9px] text-zinc-400 mt-0.5">
-                  {viewers} espectadores activos
+                  Interacciones en vivo
                 </span>
               </div>
 
@@ -1391,14 +1472,14 @@ export default function LiveStreamModal({
               {/* Pico de Audiencia */}
               <div className="p-2.5 rounded-xl bg-white/5 border border-white/10 flex flex-col items-center">
                 <span className="text-[10px] font-bold text-zinc-400 flex items-center gap-1">
-                  <Eye size={11} className="text-emerald-400" />
+                  <Users size={11} className="text-emerald-400" />
                   Pico Audiencia
                 </span>
                 <span className="text-sm font-black text-emerald-300 mt-0.5 font-mono">
-                  {formatNumber(viewers)}
+                  {formatNumber(peakViewers)}
                 </span>
                 <span className="text-[9px] text-zinc-400 mt-0.5">
-                  Usuarios alcanzados
+                  Espectadores conectados
                 </span>
               </div>
             </div>

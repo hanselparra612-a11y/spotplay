@@ -51,6 +51,22 @@ export default function LiveViewerModal({
     isMutedRef.current = isMuted;
   }, [isMuted]);
 
+  // 💖 Corazones flotantes interactivos estilo TikTok
+  const triggerFloatingHeart = (x, y) => {
+    const heartId = `${Date.now()}-${Math.random()}`;
+    const newHeart = { id: heartId, x, y };
+    setFloatingHearts((prev) => [...prev.slice(-30), newHeart]);
+    setTimeout(() => {
+      setFloatingHearts((prev) => prev.filter((h) => h.id !== heartId));
+    }, 1600);
+  };
+
+  const triggerRandomFloatingHeart = () => {
+    const randomX = Math.floor(window.innerWidth * (0.65 + Math.random() * 0.28));
+    const randomY = Math.floor(window.innerHeight * (0.55 + Math.random() * 0.3));
+    triggerFloatingHeart(randomX, randomY);
+  };
+
   // 🔇 SILENCIADOR DE FONDO PERMANENTE:
   // Congela y silencia al 100% cualquier video o audio del Feed mientras el espectador esté en el Live
   useEffect(() => {
@@ -141,7 +157,18 @@ export default function LiveViewerModal({
         }
         setStreamEnded(false);
         setLiveDocData(docData);
-        if (typeof docData.likes === 'number') setLikesCount(docData.likes);
+        if (typeof docData.likes === 'number') {
+          setLikesCount((prev) => {
+            const newLikes = docData.likes;
+            if (newLikes > prev) {
+              const diff = Math.min(newLikes - prev, 8);
+              for (let i = 0; i < diff; i++) {
+                setTimeout(triggerRandomFloatingHeart, i * 120);
+              }
+            }
+            return newLikes;
+          });
+        }
       }
     });
 
@@ -347,20 +374,17 @@ export default function LiveViewerModal({
       handleUnmute();
     }
 
-    const rect = e.currentTarget.getBoundingClientRect();
-    const x = e.clientX - rect.left;
-    const y = e.clientY - rect.top;
+    const rect = e?.currentTarget?.getBoundingClientRect
+      ? e.currentTarget.getBoundingClientRect()
+      : { left: 0, top: 0 };
+    const clientX = e?.clientX ?? (window.innerWidth * 0.75);
+    const clientY = e?.clientY ?? (window.innerHeight * 0.5);
+    const x = clientX - rect.left;
+    const y = clientY - rect.top;
 
-    const heartId = `${Date.now()}-${Math.random()}`;
-    const newHeart = { id: heartId, x, y };
-
-    setFloatingHearts((prev) => [...prev, newHeart]);
+    triggerFloatingHeart(x, y);
     setLikesCount((prev) => prev + 1);
     incrementLiveLikes(hostId, 1);
-
-    setTimeout(() => {
-      setFloatingHearts((prev) => prev.filter((h) => h.id !== heartId));
-    }, 1500);
   };
 
   if (!isOpen) return null;
