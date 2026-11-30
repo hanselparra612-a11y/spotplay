@@ -43,6 +43,7 @@ import {
   subscribeActiveViewers,
   sendHostOffer,
   subscribeViewerDoc,
+  addHostCandidate,
 } from '../firebase/liveStreamService';
 
 export default function LiveStreamModal({
@@ -137,7 +138,7 @@ export default function LiveStreamModal({
       }
     });
 
-    // 📸 Captura continua de frame de video para previsualización inmediata de los espectadores
+    // 📸 Captura optimizada de respaldo (inicial para conectar de inmediato y luego periódica ligera)
     const frameCanvas = document.createElement('canvas');
     const frameCtx = frameCanvas.getContext('2d');
 
@@ -150,12 +151,12 @@ export default function LiveStreamModal({
 
       if (vw > 0 && vh > 0) {
         try {
-          const targetW = 320;
+          const targetW = 280;
           const targetH = Math.round((targetW * vh) / vw);
           frameCanvas.width = targetW;
           frameCanvas.height = targetH;
           frameCtx.drawImage(vid, 0, 0, targetW, targetH);
-          const frameData = frameCanvas.toDataURL('image/jpeg', 0.45);
+          const frameData = frameCanvas.toDataURL('image/jpeg', 0.4);
           if (frameData && frameData.length > 100) {
             updateLivePreviewFrame(hostId, frameData);
           }
@@ -165,13 +166,12 @@ export default function LiveStreamModal({
       }
     };
 
-    // Ráfaga inicial de capturas y refresco continuo cada 800ms
+    // Ráfaga inicial para mostrar imagen al instante, luego intervalo de 2.5s para no saturar CPU y priorizar WebRTC a 30fps
     const timer1 = setTimeout(captureFrame, 200);
-    const timer2 = setTimeout(captureFrame, 600);
-    const timer3 = setTimeout(captureFrame, 1200);
-    const frameInterval = setInterval(captureFrame, 800);
+    const timer2 = setTimeout(captureFrame, 700);
+    const frameInterval = setInterval(captureFrame, 2500);
 
-    // 📡 WebRTC Signaling: Conectar video y audio en vivo P2P a los espectadores
+    // 📡 WebRTC Signaling: Conectar video y audio en vivo P2P a los espectadores a 30fps fluidos
     const unsubViewers = subscribeActiveViewers(hostId, async (viewerList) => {
       for (const v of viewerList) {
         const viewerId = v.id;
@@ -196,41 +196,52 @@ export default function LiveStreamModal({
             });
           }
 
-          // Escuchar respuesta del espectador (answer)
+          // Enviar candidatos ICE del Host en tiempo real
+          pc.onicecandidate = (event) => {
+            if (event.candidate) {
+              addHostCandidate(hostId, viewerId, {
+                candidate: event.candidate.candidate,
+                sdpMid: event.candidate.sdpMid,
+                sdpMLineIndex: event.candidate.sdpMLineIndex,
+              });
+            }
+          };
+
+          const processedViewerCandidates = new Set();
+
+          // Escuchar respuesta y candidatos del espectador
           const unsubViewerDoc = subscribeViewerDoc(hostId, viewerId, async (data) => {
-            if (!data || !data.answer) return;
-            try {
-              if (pc.signalingState === 'have-local-offer') {
+            if (!data) return;
+
+            // 1. Respuesta SDP
+            if (data.answer && pc.signalingState === 'have-local-offer') {
+              try {
                 await pc.setRemoteDescription(new RTCSessionDescription(data.answer));
+              } catch (err) {
+                console.warn('Error aplicando respuesta de espectador:', err);
               }
-            } catch (err) {
-              console.warn('Error aplicando respuesta de espectador:', err);
+            }
+
+            // 2. Candidatos ICE del espectador
+            if (Array.isArray(data.viewerCandidates) && pc.remoteDescription) {
+              for (const c of data.viewerCandidates) {
+                if (c && c.candidate && !processedViewerCandidates.has(c.candidate)) {
+                  processedViewerCandidates.add(c.candidate);
+                  try {
+                    await pc.addIceCandidate(new RTCIceCandidate(c));
+                  } catch (eCand) {}
+                }
+              }
             }
           });
 
-          // Crear oferta con candidatos ICE integrados
+          // Crear y enviar oferta al espectador
           const offer = await pc.createOffer();
           await pc.setLocalDescription(offer);
 
-          // Esperar recopilación de candidatos ICE (máx 1s) para enviar SDP completo sin pérdidas
-          await new Promise((resolve) => {
-            if (pc.iceGatheringState === 'complete') {
-              resolve();
-            } else {
-              const checkState = () => {
-                if (pc.iceGatheringState === 'complete') {
-                  pc.removeEventListener('icegatheringstatechange', checkState);
-                  resolve();
-                }
-              };
-              pc.addEventListener('icegatheringstatechange', checkState);
-              setTimeout(resolve, 1000);
-            }
-          });
-
           await sendHostOffer(hostId, viewerId, {
             type: 'offer',
-            sdp: pc.localDescription?.sdp || offer.sdp,
+            sdp: offer.sdp,
           });
 
           pc.onconnectionstatechange = () => {

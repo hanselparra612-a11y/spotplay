@@ -13,6 +13,7 @@ import {
   addDoc,
   orderBy,
   limit,
+  arrayUnion,
 } from 'firebase/firestore';
 import { db, isFirebaseConfigured } from './config';
 
@@ -316,6 +317,43 @@ export async function sendViewerAnswer(hostId, viewerId, answer) {
     await setDoc(viewerRef, { answer, answerAt: serverTimestamp() }, { merge: true });
   } catch (e) {
     console.warn('Error enviando viewer answer:', e);
+  }
+}
+
+/**
+ * 📡 WebRTC Signaling: Agregar candidato ICE del Host usando arrayUnion (Atómico y sin colisiones)
+ */
+export async function addHostCandidate(hostId, viewerId, candidate) {
+  if (!isFirebaseConfigured || !db || !hostId || !viewerId || !candidate) return;
+  try {
+    const viewerRef = doc(db, LIVE_COLLECTION, String(hostId), 'viewers', String(viewerId));
+    await updateDoc(viewerRef, {
+      hostCandidates: arrayUnion(candidate),
+    });
+  } catch (e) {
+    // Si el doc aún no existe con array, reintentar con merge
+    try {
+      const viewerRef = doc(db, LIVE_COLLECTION, String(hostId), 'viewers', String(viewerId));
+      await setDoc(viewerRef, { hostCandidates: [candidate] }, { merge: true });
+    } catch (e2) {}
+  }
+}
+
+/**
+ * 📡 WebRTC Signaling: Agregar candidato ICE del Espectador usando arrayUnion (Atómico y sin colisiones)
+ */
+export async function addViewerCandidate(hostId, viewerId, candidate) {
+  if (!isFirebaseConfigured || !db || !hostId || !viewerId || !candidate) return;
+  try {
+    const viewerRef = doc(db, LIVE_COLLECTION, String(hostId), 'viewers', String(viewerId));
+    await updateDoc(viewerRef, {
+      viewerCandidates: arrayUnion(candidate),
+    });
+  } catch (e) {
+    try {
+      const viewerRef = doc(db, LIVE_COLLECTION, String(hostId), 'viewers', String(viewerId));
+      await setDoc(viewerRef, { viewerCandidates: [candidate] }, { merge: true });
+    } catch (e2) {}
   }
 }
 

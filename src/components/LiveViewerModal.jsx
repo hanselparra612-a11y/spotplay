@@ -10,6 +10,7 @@ import {
   leaveLiveRoom,
   subscribeViewerDoc,
   sendViewerAnswer,
+  addViewerCandidate,
 } from '../firebase/liveStreamService';
 import GiftsDrawer from './GiftsDrawer';
 
@@ -114,6 +115,17 @@ export default function LiveViewerModal({
           }
         };
 
+        // Enviar candidatos ICE del espectador
+        pc.onicecandidate = (event) => {
+          if (event.candidate) {
+            addViewerCandidate(hostId, viewerSessionId, {
+              candidate: event.candidate.candidate,
+              sdpMid: event.candidate.sdpMid,
+              sdpMLineIndex: event.candidate.sdpMLineIndex,
+            });
+          }
+        };
+
         pc.onconnectionstatechange = () => {
           if (pc.connectionState === 'connected') {
             setIsWebRtcConnected(true);
@@ -122,38 +134,39 @@ export default function LiveViewerModal({
           }
         };
 
-        // Escuchar documento del espectador para recibir la oferta completa del host (solo una vez)
+        const processedHostCandidates = new Set();
+
+        // Escuchar documento del espectador para recibir la oferta y candidatos del host
         unsubDoc = subscribeViewerDoc(hostId, viewerSessionId, async (data) => {
-          if (!data || !data.offer || !pc || offerProcessed) return;
-          offerProcessed = true;
+          if (!data || !pc) return;
 
-          try {
-            await pc.setRemoteDescription(new RTCSessionDescription(data.offer));
-            const answer = await pc.createAnswer();
-            await pc.setLocalDescription(answer);
+          // 1. Procesar oferta SDP una sola vez
+          if (data.offer && !offerProcessed) {
+            offerProcessed = true;
+            try {
+              await pc.setRemoteDescription(new RTCSessionDescription(data.offer));
+              const answer = await pc.createAnswer();
+              await pc.setLocalDescription(answer);
 
-            // Esperar recopilación de candidatos ICE del espectador (máx 1s) para respuesta limpia
-            await new Promise((resolve) => {
-              if (pc.iceGatheringState === 'complete') {
-                resolve();
-              } else {
-                const checkState = () => {
-                  if (pc.iceGatheringState === 'complete') {
-                    pc.removeEventListener('icegatheringstatechange', checkState);
-                    resolve();
-                  }
-                };
-                pc.addEventListener('icegatheringstatechange', checkState);
-                setTimeout(resolve, 1000);
+              await sendViewerAnswer(hostId, viewerSessionId, {
+                type: 'answer',
+                sdp: answer.sdp,
+              });
+            } catch (e) {
+              console.warn('Error en respuesta WebRTC de espectador:', e);
+            }
+          }
+
+          // 2. Procesar candidatos ICE del host en tiempo real
+          if (Array.isArray(data.hostCandidates) && pc.remoteDescription) {
+            for (const c of data.hostCandidates) {
+              if (c && c.candidate && !processedHostCandidates.has(c.candidate)) {
+                processedHostCandidates.add(c.candidate);
+                try {
+                  await pc.addIceCandidate(new RTCIceCandidate(c));
+                } catch (eCand) {}
               }
-            });
-
-            await sendViewerAnswer(hostId, viewerSessionId, {
-              type: 'answer',
-              sdp: pc.localDescription?.sdp || answer.sdp,
-            });
-          } catch (e) {
-            console.warn('Error en respuesta WebRTC de espectador:', e);
+            }
           }
         });
       } catch (err) {
