@@ -221,6 +221,7 @@ export default function LiveViewerModal({
 
     let pc = null;
     let unsubDoc = () => {};
+    let unsubHostCand = () => {};
     let offerProcessed = false;
 
     const initWebRTC = async () => {
@@ -234,12 +235,6 @@ export default function LiveViewerModal({
           iceCandidatePoolSize: 2,
         });
         peerConnectionRef.current = pc;
-
-        // Configurar recepción explícita de video y audio en hardware
-        try {
-          pc.addTransceiver('video', { direction: 'recvonly' });
-          pc.addTransceiver('audio', { direction: 'recvonly' });
-        } catch (eTr) {}
 
         // Cuando llega una pista de audio o video remota desde la cámara del creador
         pc.ontrack = (event) => {
@@ -266,6 +261,13 @@ export default function LiveViewerModal({
               }
             });
           }
+
+          if (remoteAudioRef.current && stream) {
+            remoteAudioRef.current.srcObject = stream;
+            remoteAudioRef.current.muted = isMutedRef.current;
+            remoteAudioRef.current.play().catch(() => {});
+          }
+
           setIsWebRtcConnected(true);
         };
 
@@ -292,7 +294,7 @@ export default function LiveViewerModal({
         const pendingHostCandidates = [];
 
         // Escuchar candidatos ICE del Host mediante subcolección dedicada (sin límites ni colisiones)
-        const unsubHostCand = subscribeHostCandidates(hostId, viewerSessionId, async (candData) => {
+        unsubHostCand = subscribeHostCandidates(hostId, viewerSessionId, async (candData) => {
           const safeCand = createSafeIceCandidate(candData);
           if (!safeCand) return;
           if (isOfferSet && pc.remoteDescription) {
@@ -476,6 +478,13 @@ export default function LiveViewerModal({
           className={`absolute inset-0 w-full h-full object-cover z-10 transition-opacity duration-300 ${
             isWebRtcConnected ? 'opacity-100' : 'opacity-0'
           }`}
+        />
+        <audio
+          ref={remoteAudioRef}
+          autoPlay
+          playsInline
+          muted={isMuted}
+          className="hidden"
         />
 
         {/* Badge flotante de señal en vivo activa sobre el video */}

@@ -44,7 +44,6 @@ import {
   updateLivePreviewFrame,
   subscribeActiveViewers,
   updateLiveViewersCount,
-  leaveLiveRoom,
   sendHostOffer,
   subscribeViewerDoc,
   addHostCandidate,
@@ -371,8 +370,11 @@ export default function LiveStreamModal({
             }
           });
 
-          // Crear y enviar oferta al espectador
-          const offer = await pc.createOffer();
+          // Crear y enviar oferta al espectador (sólo emisión de audio/video hacia el espectador)
+          const offer = await pc.createOffer({
+            offerToReceiveAudio: false,
+            offerToReceiveVideo: false,
+          });
           await pc.setLocalDescription(offer);
 
           await sendHostOffer(hostId, viewerId, {
@@ -382,8 +384,7 @@ export default function LiveStreamModal({
 
           pc.onconnectionstatechange = () => {
             console.log(`[Host] Estado WebRTC con ${viewerId}:`, pc.connectionState);
-            if (pc.connectionState === 'disconnected' || pc.connectionState === 'failed' || pc.connectionState === 'closed') {
-              leaveLiveRoom(hostId, viewerId);
+            if (pc.connectionState === 'failed' || pc.connectionState === 'closed') {
               if (peerConnectionsRef.current[viewerId]) {
                 try {
                   peerConnectionsRef.current[viewerId].close();
@@ -1134,7 +1135,7 @@ export default function LiveStreamModal({
               </div>
             </div>
 
-            {/* Acciones Derecha: Espectadores + Likes + Botón Finalizar Destacado */}
+            {/* Acciones Derecha: Espectadores + Botón Finalizar Destacado */}
             <div className="flex items-center gap-1.5 shrink-0">
               {/* Espectadores en vivo */}
               <div 
@@ -1143,15 +1144,6 @@ export default function LiveStreamModal({
               >
                 <Users size={13} className="text-cyan-400" />
                 <span>{formatNumber(viewers)}</span>
-              </div>
-
-              {/* Likes / Corazones recibidos en vivo */}
-              <div 
-                className="flex items-center gap-1 px-2.5 py-1 rounded-full bg-black/60 backdrop-blur-md border border-pink-500/30 text-white text-xs font-bold shadow-sm"
-                title="Me gusta recibidos en vivo"
-              >
-                <Heart size={13} className="text-[#FE2C55] fill-[#FE2C55] animate-pulse" />
-                <span className="font-extrabold text-pink-300">{formatNumber(likesCount)}</span>
               </div>
 
               {/* Botón Finalizar Rojo (100% visible, amplio, seguro y sin recortes) */}
@@ -1167,12 +1159,22 @@ export default function LiveStreamModal({
             </div>
           </div>
 
-          {/* Fila Secundaria: SpotCoins / Regalos Acumulados (Estilo TikTok LIVE, debajo del creador) */}
-          <div className="flex items-center justify-start pl-1">
+          {/* Fila Secundaria: SpotCoins / Regalos Acumulados + Likes (Debajo del creador, sin tapar el reloj) */}
+          <div className="flex items-center justify-start gap-2 pl-1">
             <div className="inline-flex items-center gap-1.5 px-3 py-0.5 rounded-full bg-black/65 backdrop-blur-md border border-amber-400/50 text-amber-300 text-[11px] font-black shadow-[0_2px_10px_rgba(0,0,0,0.5)]">
               <Coins size={13} className="text-amber-400 fill-amber-400" />
               <span className="font-mono text-xs">+{totalLiveCoins}</span>
               <span className="text-[10px] text-amber-400/80 uppercase font-bold tracking-tight">SpotCoins</span>
+            </div>
+
+            {/* Likes / Corazones recibidos en vivo */}
+            <div 
+              className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full bg-black/65 backdrop-blur-md border border-pink-500/40 text-white text-[11px] font-bold shadow-[0_2px_10px_rgba(0,0,0,0.5)]"
+              title="Me gusta recibidos en vivo"
+            >
+              <Heart size={12} className="text-[#FE2C55] fill-[#FE2C55] animate-pulse" />
+              <span className="font-extrabold text-pink-300 font-mono">{formatNumber(likesCount)}</span>
+              <span className="text-[10px] text-pink-300/80 uppercase font-bold tracking-tight">Likes</span>
             </div>
           </div>
         </header>

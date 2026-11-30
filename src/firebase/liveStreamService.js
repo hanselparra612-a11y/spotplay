@@ -394,19 +394,9 @@ export function subscribeActiveViewers(hostId, onViewersChange) {
   try {
     const viewersCol = collection(db, LIVE_COLLECTION, String(hostId), 'viewers');
     return onSnapshot(viewersCol, (snapshot) => {
-      const now = Date.now();
       const list = [];
       snapshot.forEach((d) => {
-        const data = d.data();
-        const lastSeenMs = data.lastSeen?.toMillis
-          ? data.lastSeen.toMillis()
-          : (data.joinedAt?.toMillis ? data.joinedAt.toMillis() : now);
-        // Si no ha emitido señal en más de 45 segundos, se descarta y limpia
-        if (now - lastSeenMs < 45000) {
-          list.push({ id: d.id, ...data });
-        } else {
-          deleteDoc(d.ref).catch(() => {});
-        }
+        list.push({ id: d.id, ...d.data() });
       });
       onViewersChange(list);
     });
