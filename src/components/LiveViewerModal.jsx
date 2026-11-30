@@ -40,9 +40,40 @@ export default function LiveViewerModal({
   const [viewerSessionId] = useState(() => `viewer_${Date.now()}_${Math.random().toString(36).substring(2, 7)}`);
 
   const remoteVideoRef = useRef(null);
+  const remoteAudioRef = useRef(null);
   const peerConnectionRef = useRef(null);
   const remoteStreamRef = useRef(new MediaStream());
   const commentsEndRef = useRef(null);
+  const isMutedRef = useRef(isMuted);
+
+  // Mantener isMutedRef sincronizado
+  useEffect(() => {
+    isMutedRef.current = isMuted;
+  }, [isMuted]);
+
+  // 🔇 SILENCIADOR DE FONDO PERMANENTE:
+  // Congela y silencia al 100% cualquier video o audio del Feed mientras el espectador esté en el Live
+  useEffect(() => {
+    if (!isOpen) return;
+
+    const silenceBackgroundFeed = () => {
+      document.querySelectorAll('video, audio').forEach((media) => {
+        if (media === remoteVideoRef.current || media === remoteAudioRef.current) return;
+        try {
+          if (!media.paused) media.pause();
+          media.muted = true;
+          media.volume = 0;
+        } catch (e) {}
+      });
+    };
+
+    silenceBackgroundFeed();
+    const interval = setInterval(silenceBackgroundFeed, 200);
+
+    return () => {
+      clearInterval(interval);
+    };
+  }, [isOpen]);
 
   const effectiveOnToggleFollow = onToggleFollow || onFollowCreator;
   const effectiveIsFollowing = isFollowing || isFollowingCreator;
@@ -131,17 +162,26 @@ export default function LiveViewerModal({
             if (remoteVideoRef.current.srcObject !== remoteStreamRef.current) {
               remoteVideoRef.current.srcObject = remoteStreamRef.current;
             }
-            remoteVideoRef.current.muted = isMuted;
+            remoteVideoRef.current.muted = isMutedRef.current;
             remoteVideoRef.current.play().then(() => {
               setIsWebRtcConnected(true);
             }).catch((err) => {
-              console.warn('Play con audio falló, intentando silenciado:', err);
+              console.warn('Play de video con audio bloqueado por autoplay móvil:', err);
               if (remoteVideoRef.current) {
                 remoteVideoRef.current.muted = true;
+                isMutedRef.current = true;
                 setIsMuted(true);
                 remoteVideoRef.current.play().then(() => setIsWebRtcConnected(true)).catch(() => {});
               }
             });
+          }
+
+          if (remoteAudioRef.current) {
+            if (remoteAudioRef.current.srcObject !== remoteStreamRef.current) {
+              remoteAudioRef.current.srcObject = remoteStreamRef.current;
+            }
+            remoteAudioRef.current.muted = isMutedRef.current;
+            remoteAudioRef.current.play().catch(() => {});
           }
 
           setIsWebRtcConnected(true);
@@ -241,10 +281,17 @@ export default function LiveViewerModal({
   }, [comments]);
 
   const handleUnmute = () => {
+    isMutedRef.current = false;
     setIsMuted(false);
     if (remoteVideoRef.current) {
       remoteVideoRef.current.muted = false;
+      remoteVideoRef.current.volume = 1.0;
       remoteVideoRef.current.play().catch(() => {});
+    }
+    if (remoteAudioRef.current) {
+      remoteAudioRef.current.muted = false;
+      remoteAudioRef.current.volume = 1.0;
+      remoteAudioRef.current.play().catch(() => {});
     }
   };
 
@@ -340,7 +387,7 @@ export default function LiveViewerModal({
           </div>
         )}
 
-        {/* 2. Capa Superior: Video WebRTC fluido (30fps y audio de micrófono) */}
+        {/* 2. Capa Superior: Video WebRTC fluido (30fps) + Audio de micrófono sincronizado */}
         <video
           ref={remoteVideoRef}
           autoPlay
@@ -348,6 +395,13 @@ export default function LiveViewerModal({
           muted={isMuted}
           onPlaying={() => setIsWebRtcConnected(true)}
           className="absolute inset-0 w-full h-full object-cover z-10"
+        />
+        <audio
+          ref={remoteAudioRef}
+          autoPlay
+          playsInline
+          muted={isMuted}
+          className="hidden"
         />
 
         {/* Badge flotante de señal en vivo activa sobre el video */}

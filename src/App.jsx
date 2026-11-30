@@ -271,6 +271,21 @@ export default function App() {
 
   const handleOpenLiveViewer = useCallback((liveOrCreator) => {
     if (!liveOrCreator) return;
+
+    // 🔇 Silenciar y pausar inmediatamente todos los videos del feed al abrir el Live
+    if (containerRef.current) {
+      try {
+        const feedVideos = containerRef.current.querySelectorAll('video');
+        feedVideos.forEach((vid) => {
+          try {
+            vid.pause();
+            vid.muted = true;
+            vid.volume = 0;
+          } catch (e) {}
+        });
+      } catch (e) {}
+    }
+
     let target = liveOrCreator;
     if (typeof liveOrCreator === 'string') {
       const cleanKey = liveOrCreator.toLowerCase();
@@ -2237,6 +2252,7 @@ export default function App() {
             vid.pause();
           }
           vid.muted = true;
+          vid.volume = 0;
         }
       });
     }

@@ -444,6 +444,26 @@ export default function LiveStreamModal({
       }
 
       if (mediaStream) {
+        // 🎙️ Asegurar que siempre se capture el micrófono del streamer si no está silenciado
+        if (mediaStream.getAudioTracks().length === 0 && !isMuted) {
+          try {
+            const micStream = await navigator.mediaDevices.getUserMedia({
+              audio: {
+                echoCancellation: true,
+                noiseSuppression: true,
+                autoGainControl: true,
+              },
+            }).catch(() => navigator.mediaDevices.getUserMedia({ audio: true }));
+
+            if (micStream && micStream.getAudioTracks().length > 0) {
+              const micTrack = micStream.getAudioTracks()[0];
+              mediaStream.addTrack(micTrack);
+            }
+          } catch (micErr) {
+            console.warn('No se pudo acceder al micrófono del streamer:', micErr);
+          }
+        }
+
         streamRef.current = mediaStream;
         setStream(mediaStream);
         if (videoRef.current) {
@@ -457,15 +477,25 @@ export default function LiveStreamModal({
 
         Object.values(peerConnectionsRef.current).forEach((pc) => {
           try {
+            let hasVideoSender = false;
+            let hasAudioSender = false;
             pc.getSenders().forEach((sender) => {
               if (sender.track) {
                 if (sender.track.kind === 'video' && newVideoTrack) {
+                  hasVideoSender = true;
                   sender.replaceTrack(newVideoTrack);
                 } else if (sender.track.kind === 'audio' && newAudioTrack) {
+                  hasAudioSender = true;
                   sender.replaceTrack(newAudioTrack);
                 }
               }
             });
+            if (!hasVideoSender && newVideoTrack) {
+              pc.addTrack(newVideoTrack, mediaStream);
+            }
+            if (!hasAudioSender && newAudioTrack) {
+              pc.addTrack(newAudioTrack, mediaStream);
+            }
           } catch (eRep) {}
         });
       }
