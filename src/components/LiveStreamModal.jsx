@@ -276,10 +276,10 @@ export default function LiveStreamModal({
       }
     };
 
-    // Ráfaga inicial para mostrar imagen al instante, luego intervalo de 700ms para respaldo fluido
+    // Ráfaga inicial para mostrar imagen al instante, luego intervalo de 2.5s para respaldo ligero
     const timer1 = setTimeout(captureFrame, 200);
-    const timer2 = setTimeout(captureFrame, 500);
-    const frameInterval = setInterval(captureFrame, 700);
+    const timer2 = setTimeout(captureFrame, 600);
+    const frameInterval = setInterval(captureFrame, 2500);
 
     // 📡 WebRTC Signaling: Conectar video y audio en vivo P2P a los espectadores a 30fps fluidos
     const unsubViewers = subscribeActiveViewers(hostId, async (viewerList) => {
@@ -308,6 +308,22 @@ export default function LiveStreamModal({
               pc.addTrack(track, currentMedia);
             });
           }
+
+          // Optimizar transceivers para emitir a 30 FPS HD con bitrate fluido
+          try {
+            pc.getTransceivers().forEach((t) => {
+              t.direction = 'sendonly';
+              if (t.sender && t.sender.track && t.sender.track.kind === 'video' && t.sender.setParameters) {
+                const params = t.sender.getParameters();
+                if (!params.encodings || params.encodings.length === 0) {
+                  params.encodings = [{}];
+                }
+                params.encodings[0].maxBitrate = 1800000;
+                params.encodings[0].maxFramerate = 30;
+                t.sender.setParameters(params).catch(() => {});
+              }
+            });
+          } catch (tErr) {}
 
           // Enviar candidatos ICE del Host en tiempo real
           pc.onicecandidate = (event) => {

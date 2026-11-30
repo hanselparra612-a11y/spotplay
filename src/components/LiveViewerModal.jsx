@@ -34,7 +34,7 @@ export default function LiveViewerModal({
   const [likesCount, setLikesCount] = useState(liveStream?.likes || 0);
   const [floatingHearts, setFloatingHearts] = useState([]);
   const [isGiftsOpen, setIsGiftsOpen] = useState(false);
-  const [isMuted, setIsMuted] = useState(false);
+  const [isMuted, setIsMuted] = useState(true);
   const [streamEnded, setStreamEnded] = useState(false);
   const [liveDocData, setLiveDocData] = useState(null);
   const [isWebRtcConnected, setIsWebRtcConnected] = useState(false);
@@ -235,43 +235,37 @@ export default function LiveViewerModal({
         });
         peerConnectionRef.current = pc;
 
+        // Configurar recepción explícita de video y audio en hardware
+        try {
+          pc.addTransceiver('video', { direction: 'recvonly' });
+          pc.addTransceiver('audio', { direction: 'recvonly' });
+        } catch (eTr) {}
+
         // Cuando llega una pista de audio o video remota desde la cámara del creador
         pc.ontrack = (event) => {
-          if (event.streams && event.streams[0]) {
-            remoteStreamRef.current = event.streams[0];
-          } else if (event.track) {
-            const currentTracks = remoteStreamRef.current.getTracks();
-            if (!currentTracks.some((t) => t.id === event.track.id)) {
+          let stream = event.streams && event.streams[0] ? event.streams[0] : null;
+          if (!stream) {
+            if (!remoteStreamRef.current) remoteStreamRef.current = new MediaStream();
+            if (!remoteStreamRef.current.getTracks().some((t) => t.id === event.track.id)) {
               remoteStreamRef.current.addTrack(event.track);
             }
+            stream = remoteStreamRef.current;
+          } else {
+            remoteStreamRef.current = stream;
           }
 
-          if (remoteVideoRef.current) {
-            if (remoteVideoRef.current.srcObject !== remoteStreamRef.current) {
-              remoteVideoRef.current.srcObject = remoteStreamRef.current;
-            }
+          if (remoteVideoRef.current && stream) {
+            remoteVideoRef.current.srcObject = stream;
             remoteVideoRef.current.muted = isMutedRef.current;
             remoteVideoRef.current.play().then(() => {
               setIsWebRtcConnected(true);
-            }).catch((err) => {
-              console.warn('Play de video con audio bloqueado por autoplay móvil:', err);
+            }).catch(() => {
               if (remoteVideoRef.current) {
                 remoteVideoRef.current.muted = true;
-                isMutedRef.current = true;
-                setIsMuted(true);
                 remoteVideoRef.current.play().then(() => setIsWebRtcConnected(true)).catch(() => {});
               }
             });
           }
-
-          if (remoteAudioRef.current) {
-            if (remoteAudioRef.current.srcObject !== remoteStreamRef.current) {
-              remoteAudioRef.current.srcObject = remoteStreamRef.current;
-            }
-            remoteAudioRef.current.muted = isMutedRef.current;
-            remoteAudioRef.current.play().catch(() => {});
-          }
-
           setIsWebRtcConnected(true);
         };
 
@@ -479,14 +473,9 @@ export default function LiveViewerModal({
           playsInline
           muted={isMuted}
           onPlaying={() => setIsWebRtcConnected(true)}
-          className="absolute inset-0 w-full h-full object-cover z-10"
-        />
-        <audio
-          ref={remoteAudioRef}
-          autoPlay
-          playsInline
-          muted={isMuted}
-          className="hidden"
+          className={`absolute inset-0 w-full h-full object-cover z-10 transition-opacity duration-300 ${
+            isWebRtcConnected ? 'opacity-100' : 'opacity-0'
+          }`}
         />
 
         {/* Badge flotante de señal en vivo activa sobre el video */}
