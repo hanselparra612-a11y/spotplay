@@ -41,8 +41,8 @@ import {
   subscribeLiveStreamDoc,
   updateLivePreviewFrame,
   subscribeActiveViewers,
-  sendHostSignal,
-  subscribeViewerSignal,
+  sendHostOffer,
+  subscribeViewerDoc,
 } from '../firebase/liveStreamService';
 
 export default function LiveStreamModal({
@@ -139,23 +139,37 @@ export default function LiveStreamModal({
 
     // 📸 Captura continua de frame de video para previsualización inmediata de los espectadores
     const frameCanvas = document.createElement('canvas');
-    frameCanvas.width = 360;
-    frameCanvas.height = 640;
     const frameCtx = frameCanvas.getContext('2d');
 
     const captureFrame = () => {
-      if (videoRef.current && videoRef.current.readyState >= 2) {
+      const vid = videoRef.current;
+      if (!vid) return;
+
+      const vw = vid.videoWidth;
+      const vh = vid.videoHeight;
+
+      if (vw > 0 && vh > 0) {
         try {
-          frameCtx.drawImage(videoRef.current, 0, 0, frameCanvas.width, frameCanvas.height);
+          const targetW = 320;
+          const targetH = Math.round((targetW * vh) / vw);
+          frameCanvas.width = targetW;
+          frameCanvas.height = targetH;
+          frameCtx.drawImage(vid, 0, 0, targetW, targetH);
           const frameData = frameCanvas.toDataURL('image/jpeg', 0.45);
-          updateLivePreviewFrame(hostId, frameData);
-        } catch (e) {}
+          if (frameData && frameData.length > 100) {
+            updateLivePreviewFrame(hostId, frameData);
+          }
+        } catch (e) {
+          console.warn('Error capturando frame:', e);
+        }
       }
     };
 
-    // Primera captura a los 500ms y luego periódica cada 2.5s
-    const initialCaptureTimer = setTimeout(captureFrame, 500);
-    const frameInterval = setInterval(captureFrame, 2500);
+    // Ráfaga inicial de capturas para que el espectador reciba la imagen de inmediato al entrar
+    const timer1 = setTimeout(captureFrame, 250);
+    const timer2 = setTimeout(captureFrame, 750);
+    const timer3 = setTimeout(captureFrame, 1500);
+    const frameInterval = setInterval(captureFrame, 1200);
 
     // 📡 WebRTC Signaling: Conectar video y audio en vivo P2P a los espectadores
     const unsubViewers = subscribeActiveViewers(hostId, async (viewerList) => {
@@ -182,41 +196,47 @@ export default function LiveStreamModal({
             });
           }
 
-          pc.onicecandidate = (event) => {
-            if (event.candidate) {
-              sendHostSignal(hostId, viewerId, {
-                type: 'candidate',
-                candidate: event.candidate.toJSON(),
-              });
-            }
-          };
-
-          // Escuchar respuesta del espectador
-          const unsubViewerSig = subscribeViewerSignal(hostId, viewerId, async (sig) => {
-            if (!sig) return;
+          // Escuchar respuesta del espectador (answer)
+          const unsubViewerDoc = subscribeViewerDoc(hostId, viewerId, async (data) => {
+            if (!data || !data.answer) return;
             try {
-              if (sig.type === 'answer' && pc.signalingState !== 'stable') {
-                await pc.setRemoteDescription(new RTCSessionDescription(sig));
-              } else if (sig.type === 'candidate' && sig.candidate) {
-                await pc.addIceCandidate(new RTCIceCandidate(sig.candidate));
+              if (pc.signalingState === 'have-local-offer') {
+                await pc.setRemoteDescription(new RTCSessionDescription(data.answer));
               }
             } catch (err) {
-              console.warn('Error procesando señal de espectador:', err);
+              console.warn('Error aplicando respuesta de espectador:', err);
             }
           });
 
-          // Crear oferta para el espectador
+          // Crear oferta con candidatos ICE integrados
           const offer = await pc.createOffer();
           await pc.setLocalDescription(offer);
-          await sendHostSignal(hostId, viewerId, {
+
+          // Esperar recopilación de candidatos ICE (máx 1s) para enviar SDP completo sin pérdidas
+          await new Promise((resolve) => {
+            if (pc.iceGatheringState === 'complete') {
+              resolve();
+            } else {
+              const checkState = () => {
+                if (pc.iceGatheringState === 'complete') {
+                  pc.removeEventListener('icegatheringstatechange', checkState);
+                  resolve();
+                }
+              };
+              pc.addEventListener('icegatheringstatechange', checkState);
+              setTimeout(resolve, 1000);
+            }
+          });
+
+          await sendHostOffer(hostId, viewerId, {
             type: 'offer',
-            sdp: offer.sdp,
+            sdp: pc.localDescription?.sdp || offer.sdp,
           });
 
           pc.onconnectionstatechange = () => {
             if (pc.connectionState === 'disconnected' || pc.connectionState === 'failed' || pc.connectionState === 'closed') {
               try {
-                unsubViewerSig();
+                unsubViewerDoc();
                 pc.close();
               } catch (e) {}
               delete peerConnectionsRef.current[viewerId];
@@ -229,7 +249,9 @@ export default function LiveStreamModal({
     });
 
     return () => {
-      clearTimeout(initialCaptureTimer);
+      clearTimeout(timer1);
+      clearTimeout(timer2);
+      clearTimeout(timer3);
       clearInterval(frameInterval);
       unsubComments();
       unsubDoc();

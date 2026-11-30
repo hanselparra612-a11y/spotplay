@@ -8,8 +8,8 @@ import {
   subscribeLiveStreamDoc,
   joinLiveRoomAsViewer,
   leaveLiveRoom,
-  subscribeHostSignal,
-  sendViewerSignal,
+  subscribeViewerDoc,
+  sendViewerAnswer,
 } from '../firebase/liveStreamService';
 import GiftsDrawer from './GiftsDrawer';
 
@@ -29,7 +29,7 @@ export default function LiveViewerModal({
   const [likesCount, setLikesCount] = useState(liveStream?.likes || 0);
   const [floatingHearts, setFloatingHearts] = useState([]);
   const [isGiftsOpen, setIsGiftsOpen] = useState(false);
-  const [isMuted, setIsMuted] = useState(false);
+  const [isMuted, setIsMuted] = useState(true);
   const [streamEnded, setStreamEnded] = useState(false);
   const [liveDocData, setLiveDocData] = useState(null);
   const [isWebRtcConnected, setIsWebRtcConnected] = useState(false);
@@ -84,7 +84,7 @@ export default function LiveViewerModal({
     if (!isOpen || !hostId) return;
 
     let pc = null;
-    let unsubSignal = () => {};
+    let unsubDoc = () => {};
 
     const initWebRTC = async () => {
       try {
@@ -104,37 +104,47 @@ export default function LiveViewerModal({
         pc.ontrack = (event) => {
           if (remoteVideoRef.current && event.streams && event.streams[0]) {
             remoteVideoRef.current.srcObject = event.streams[0];
-            remoteVideoRef.current.play().catch(() => {});
-            setIsWebRtcConnected(true);
-          }
-        };
-
-        pc.onicecandidate = (event) => {
-          if (event.candidate) {
-            sendViewerSignal(hostId, viewerSessionId, {
-              type: 'candidate',
-              candidate: event.candidate.toJSON(),
+            remoteVideoRef.current.muted = true;
+            remoteVideoRef.current.play().then(() => {
+              setIsWebRtcConnected(true);
+            }).catch(() => {
+              setIsWebRtcConnected(true);
             });
           }
         };
 
-        // Escuchar señal del Host (Offer e ICE)
-        unsubSignal = subscribeHostSignal(hostId, viewerSessionId, async (sig) => {
-          if (!sig || !pc) return;
+        // Escuchar documento del espectador para recibir la oferta completa del host
+        unsubDoc = subscribeViewerDoc(hostId, viewerSessionId, async (data) => {
+          if (!data || !data.offer || !pc) return;
+          if (pc.signalingState !== 'stable') return;
+
           try {
-            if (sig.type === 'offer') {
-              await pc.setRemoteDescription(new RTCSessionDescription(sig));
-              const answer = await pc.createAnswer();
-              await pc.setLocalDescription(answer);
-              await sendViewerSignal(hostId, viewerSessionId, {
-                type: 'answer',
-                sdp: answer.sdp,
-              });
-            } else if (sig.type === 'candidate' && sig.candidate) {
-              await pc.addIceCandidate(new RTCIceCandidate(sig.candidate));
-            }
+            await pc.setRemoteDescription(new RTCSessionDescription(data.offer));
+            const answer = await pc.createAnswer();
+            await pc.setLocalDescription(answer);
+
+            // Esperar recopilación de candidatos ICE del espectador (máx 1s) para respuesta limpia
+            await new Promise((resolve) => {
+              if (pc.iceGatheringState === 'complete') {
+                resolve();
+              } else {
+                const checkState = () => {
+                  if (pc.iceGatheringState === 'complete') {
+                    pc.removeEventListener('icegatheringstatechange', checkState);
+                    resolve();
+                  }
+                };
+                pc.addEventListener('icegatheringstatechange', checkState);
+                setTimeout(resolve, 1000);
+              }
+            });
+
+            await sendViewerAnswer(hostId, viewerSessionId, {
+              type: 'answer',
+              sdp: pc.localDescription?.sdp || answer.sdp,
+            });
           } catch (e) {
-            console.warn('Error en señal WebRTC de espectador:', e);
+            console.warn('Error en respuesta WebRTC de espectador:', e);
           }
         });
       } catch (err) {
@@ -145,7 +155,7 @@ export default function LiveViewerModal({
     initWebRTC();
 
     return () => {
-      unsubSignal();
+      unsubDoc();
       leaveLiveRoom(hostId, viewerSessionId);
       if (pc) {
         try {
@@ -179,6 +189,12 @@ export default function LiveViewerModal({
   };
 
   const handleScreenTapLike = (e) => {
+    // Si estaba silenciado por política de autoplay móvil, activar sonido en el primer tap
+    if (isMuted && remoteVideoRef.current) {
+      remoteVideoRef.current.muted = false;
+      setIsMuted(false);
+    }
+
     const rect = e.currentTarget.getBoundingClientRect();
     const x = e.clientX - rect.left;
     const y = e.clientY - rect.top;
@@ -273,6 +289,21 @@ export default function LiveViewerModal({
             <span className="text-red-400 uppercase tracking-wider">CÁMARA EN VIVO</span>
             {isWebRtcConnected && <Wifi size={11} className="text-emerald-400 ml-1" />}
           </div>
+        )}
+
+        {/* 🔊 Píldora para activar audio si el navegador inició en silencio */}
+        {isWebRtcConnected && isMuted && (
+          <button
+            onClick={(e) => {
+              e.stopPropagation();
+              setIsMuted(false);
+              if (remoteVideoRef.current) remoteVideoRef.current.muted = false;
+            }}
+            className="absolute top-28 left-1/2 -translate-x-1/2 z-30 px-3.5 py-1.5 rounded-full bg-black/80 backdrop-blur-md border border-amber-400/40 text-white text-[11px] font-bold flex items-center gap-1.5 shadow-[0_0_15px_rgba(255,184,0,0.5)] active:scale-95 animate-bounce cursor-pointer"
+          >
+            <VolumeX size={14} className="text-amber-400" />
+            <span>Toca para activar sonido 🔊</span>
+          </button>
         )}
 
         {/* 💖 Corazones flotantes interactivos al tocar la pantalla */}

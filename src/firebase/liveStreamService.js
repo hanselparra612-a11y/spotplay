@@ -294,64 +294,41 @@ export function subscribeActiveViewers(hostId, onViewersChange) {
 }
 
 /**
- * 📡 WebRTC Signaling: Enviar señal del Host al Espectador (Offer / ICE)
+ * 📡 WebRTC Signaling: Enviar oferta SDP completa del Host al Espectador
  */
-export async function sendHostSignal(hostId, viewerId, signalData) {
-  if (!isFirebaseConfigured || !db || !hostId || !viewerId) return;
+export async function sendHostOffer(hostId, viewerId, offer) {
+  if (!isFirebaseConfigured || !db || !hostId || !viewerId || !offer) return;
   try {
-    const sigRef = doc(db, LIVE_COLLECTION, String(hostId), 'viewers', String(viewerId), 'signals', 'hostSignal');
-    await setDoc(sigRef, {
-      ...signalData,
-      updatedAt: serverTimestamp(),
-    });
+    const viewerRef = doc(db, LIVE_COLLECTION, String(hostId), 'viewers', String(viewerId));
+    await setDoc(viewerRef, { offer, offerAt: serverTimestamp() }, { merge: true });
   } catch (e) {
-    console.warn('Error enviando hostSignal:', e);
+    console.warn('Error enviando host offer:', e);
   }
 }
 
 /**
- * 📡 WebRTC Signaling: Enviar señal del Espectador al Host (Answer / ICE)
+ * 📡 WebRTC Signaling: Enviar respuesta SDP completa del Espectador al Host
  */
-export async function sendViewerSignal(hostId, viewerId, signalData) {
-  if (!isFirebaseConfigured || !db || !hostId || !viewerId) return;
+export async function sendViewerAnswer(hostId, viewerId, answer) {
+  if (!isFirebaseConfigured || !db || !hostId || !viewerId || !answer) return;
   try {
-    const sigRef = doc(db, LIVE_COLLECTION, String(hostId), 'viewers', String(viewerId), 'signals', 'viewerSignal');
-    await setDoc(sigRef, {
-      ...signalData,
-      updatedAt: serverTimestamp(),
-    });
+    const viewerRef = doc(db, LIVE_COLLECTION, String(hostId), 'viewers', String(viewerId));
+    await setDoc(viewerRef, { answer, answerAt: serverTimestamp() }, { merge: true });
   } catch (e) {
-    console.warn('Error enviando viewerSignal:', e);
+    console.warn('Error enviando viewer answer:', e);
   }
 }
 
 /**
- * 📡 WebRTC Signaling: El Espectador escucha la señal del Host
+ * 📡 WebRTC Signaling: Escucha en tiempo real del documento del espectador (intercambio offer/answer)
  */
-export function subscribeHostSignal(hostId, viewerId, onSignal) {
+export function subscribeViewerDoc(hostId, viewerId, onUpdate) {
   if (!isFirebaseConfigured || !db || !hostId || !viewerId) return () => {};
   try {
-    const sigRef = doc(db, LIVE_COLLECTION, String(hostId), 'viewers', String(viewerId), 'signals', 'hostSignal');
-    return onSnapshot(sigRef, (docSnap) => {
+    const viewerRef = doc(db, LIVE_COLLECTION, String(hostId), 'viewers', String(viewerId));
+    return onSnapshot(viewerRef, (docSnap) => {
       if (docSnap.exists()) {
-        onSignal(docSnap.data());
-      }
-    });
-  } catch (e) {
-    return () => {};
-  }
-}
-
-/**
- * 📡 WebRTC Signaling: El Host escucha la señal del Espectador
- */
-export function subscribeViewerSignal(hostId, viewerId, onSignal) {
-  if (!isFirebaseConfigured || !db || !hostId || !viewerId) return () => {};
-  try {
-    const sigRef = doc(db, LIVE_COLLECTION, String(hostId), 'viewers', String(viewerId), 'signals', 'viewerSignal');
-    return onSnapshot(sigRef, (docSnap) => {
-      if (docSnap.exists()) {
-        onSignal(docSnap.data());
+        onUpdate(docSnap.data());
       }
     });
   } catch (e) {
