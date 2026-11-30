@@ -104,8 +104,8 @@ export default function LiveStreamModal({
   const [giftCombo, setGiftCombo] = useState(0);
   const [hostChatText, setHostChatText] = useState('');
 
-  // 🔭 Control de Lente y Encuadre Gran Angular ('0.5x' | '1x' | 'fit')
-  const [zoomLevel, setZoomLevel] = useState('0.5x'); // Gran angular por defecto para evitar el recorte
+  // 🔭 Control de Zoom y Encuadre Vertical ('1x' | '2x')
+  const [zoomLevel, setZoomLevel] = useState('1x');
   const [showZoomToast, setShowZoomToast] = useState(null);
   const [isMirrored, setIsMirrored] = useState(true); // Efecto espejo para que derecha coincida con derecha natural
   const [videoRotation, setVideoRotation] = useState(0); // 0 | 90 | 180 | 270 (Girar cámara horizontal a vertical)
@@ -725,16 +725,16 @@ export default function LiveStreamModal({
   const handleSetZoom = async (level) => {
     recordActivity();
     setZoomLevel(level);
-    setShowZoomToast(level);
+    setShowZoomToast(level === '2x' ? '🔍 Zoom 2x (Acercamiento)' : '📱 Zoom 1x (Pantalla Completa Vertical)');
     setTimeout(() => setShowZoomToast(null), 1800);
 
-    // Intentar activar hardware zoom / ultra-wide en celulares compatibles
+    // Intentar activar hardware zoom si el sensor del dispositivo lo soporta
     try {
       const track = stream?.getVideoTracks()?.[0];
       if (track && track.getCapabilities) {
         const caps = track.getCapabilities();
         if (caps.zoom) {
-          const targetZoom = level === '0.5x' ? (caps.zoom.min || 1) : 1;
+          const targetZoom = level === '2x' ? Math.min(caps.zoom.max || 2, 2) : (caps.zoom.min || 1);
           await track.applyConstraints({
             advanced: [{ zoom: targetZoom }],
           });
@@ -763,7 +763,7 @@ export default function LiveStreamModal({
     <div className="fixed inset-0 z-50 bg-black flex flex-col justify-between overflow-hidden select-none animate-in fade-in duration-200">
       {/* 📹 Video Stream de la Cámara */}
       <div className="absolute inset-0 bg-zinc-950 flex items-center justify-center overflow-hidden">
-        {/* El elemento video SIEMPRE permanece en el DOM para recibir el stream */}
+        {/* El elemento video SIEMPRE permanece en el DOM y en pantalla vertical 100% llena (object-cover) */}
         <video
           ref={videoRef}
           autoPlay
@@ -771,23 +771,26 @@ export default function LiveStreamModal({
           muted
           style={{
             transform: `rotate(${videoRotation}deg) scale(${
-              videoRotation % 180 !== 0 ? 1.78 : (zoomLevel === '0.5x' ? 0.84 : 1)
+              (videoRotation % 180 !== 0 ? 1.78 : 1) * (zoomLevel === '2x' ? 1.5 : 1)
             }) scaleX(${isMirrored ? -1 : 1}) translateZ(0)`,
             transformOrigin: 'center center',
             willChange: 'transform',
           }}
-          className={`w-full h-full transition-all duration-300 ${
+          className={`w-full h-full object-cover transition-transform duration-300 ${
             stream ? 'opacity-100' : 'opacity-0'
-          } ${
-            zoomLevel === 'fit' && videoRotation === 0
-              ? 'object-contain'
-              : 'object-cover'
           }`}
         />
 
-        {/* 🔭 Selector de Lente & Encuadre Gran Angular (0.5x / 1x / Ajustar / Espejo / Voltear / Girar 90°) */}
+        {/* Notificación flotante de ajuste de cámara */}
+        {showZoomToast && (
+          <div className="absolute top-24 left-1/2 -translate-x-1/2 z-40 px-3.5 py-1.5 rounded-full bg-black/80 backdrop-blur-md border border-white/20 text-white text-xs font-bold shadow-2xl animate-in fade-in zoom-in-95 pointer-events-none">
+            {showZoomToast}
+          </div>
+        )}
+
+        {/* 🔭 Barra de Controles de Cámara (Frontal/Trasera, Girar 90°, Zoom 1x/2x, Espejo) */}
         {stream && (
-          <div className="absolute right-3.5 top-[max(126px,calc(env(safe-area-inset-top,0px)+98px))] z-30 flex flex-col items-center gap-1.5 bg-black/60 backdrop-blur-md p-1.5 rounded-2xl border border-white/15 shadow-xl">
+          <div className="absolute right-3.5 top-[max(126px,calc(env(safe-area-inset-top,0px)+98px))] z-30 flex flex-col items-center gap-2 bg-black/60 backdrop-blur-md p-1.5 rounded-2xl border border-white/15 shadow-xl">
             {/* Voltear Cámara Frontal / Trasera (Principal) */}
             <button
               type="button"
@@ -812,46 +815,32 @@ export default function LiveStreamModal({
               <RotateCcw size={14} className={videoRotation !== 0 ? 'text-white' : 'text-zinc-300'} />
             </button>
 
+            {/* Alternar Zoom (1x / 2x) */}
             <button
-              onClick={() => handleSetZoom('0.5x')}
-              className={`w-8 h-7 rounded-xl text-[10px] font-black tracking-wider flex items-center justify-center transition-all ${
-                zoomLevel === '0.5x'
+              type="button"
+              onClick={() => handleSetZoom(zoomLevel === '1x' ? '2x' : '1x')}
+              className={`w-8 h-8 rounded-xl text-[10px] font-black tracking-wider flex items-center justify-center transition-all ${
+                zoomLevel === '2x'
                   ? 'bg-cyan-400 text-black shadow-md scale-105'
-                  : 'text-zinc-400 hover:text-white'
+                  : 'text-zinc-300 hover:text-white hover:bg-white/10'
               }`}
+              title="Alternar Zoom (1x / 2x)"
             >
-              0.5x
+              {zoomLevel}
             </button>
-            <button
-              onClick={() => handleSetZoom('1x')}
-              className={`w-8 h-7 rounded-xl text-[10px] font-black tracking-wider flex items-center justify-center transition-all ${
-                zoomLevel === '1x'
-                  ? 'bg-cyan-400 text-black shadow-md scale-105'
-                  : 'text-zinc-400 hover:text-white'
-              }`}
-            >
-              1x
-            </button>
-            <button
-              onClick={() => handleSetZoom('fit')}
-              className={`w-8 h-7 rounded-xl text-[8px] font-bold tracking-tighter flex items-center justify-center transition-all ${
-                zoomLevel === 'fit'
-                  ? 'bg-amber-400 text-black shadow-md scale-105'
-                  : 'text-zinc-400 hover:text-white'
-              }`}
-            >
-              Ajustar
-            </button>
+
             {/* Botón Espejo (Sincronizar Lados) */}
             <button
+              type="button"
               onClick={toggleMirror}
-              className={`w-8 h-7 rounded-xl flex items-center justify-center transition-all ${
+              className={`w-8 h-8 rounded-xl flex items-center justify-center transition-all ${
                 isMirrored
                   ? 'bg-purple-500/30 text-purple-300 border border-purple-400/50'
                   : 'text-zinc-400 hover:text-white'
               }`}
+              title="Modo Espejo"
             >
-              <FlipHorizontal size={13} />
+              <FlipHorizontal size={14} />
             </button>
           </div>
         )}
