@@ -6,9 +6,34 @@ export default function StoriesBar({
   onSelectCreator,
   onOpenLiveViewer,
 }) {
+  // Ordenar para que los creadores que están en vivo aparezcan de primeros a la izquierda
+  const sortedCreators = [...creators].sort((a, b) => {
+    const isLiveA = Boolean(
+      activeLiveMap && (
+        (a.id && activeLiveMap[String(a.id)]) ||
+        (a.username && activeLiveMap[a.username.toLowerCase()]) ||
+        ((a.id === 'user-1794726360816' || a.username?.toLowerCase() === 'spot play' || a.username?.toLowerCase() === 'leonardo') && (
+          activeLiveMap['user-1794726360816'] || activeLiveMap['spot play'] || activeLiveMap['leonardo'] || activeLiveMap['me']
+        ))
+      )
+    );
+    const isLiveB = Boolean(
+      activeLiveMap && (
+        (b.id && activeLiveMap[String(b.id)]) ||
+        (b.username && activeLiveMap[b.username.toLowerCase()]) ||
+        ((b.id === 'user-1794726360816' || b.username?.toLowerCase() === 'spot play' || b.username?.toLowerCase() === 'leonardo') && (
+          activeLiveMap['user-1794726360816'] || activeLiveMap['spot play'] || activeLiveMap['leonardo'] || activeLiveMap['me']
+        ))
+      )
+    );
+    if (isLiveA && !isLiveB) return -1;
+    if (!isLiveA && isLiveB) return 1;
+    return 0;
+  });
+
   return (
     <div className="w-full px-3 py-1 flex items-center gap-3 overflow-x-auto no-scrollbar pointer-events-auto select-none">
-      {creators.map((creator, idx) => {
+      {sortedCreators.map((creator, idx) => {
         const isLeonardo =
           creator.id === 'user-1794726360816' ||
           creator.id === 'me' ||

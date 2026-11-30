@@ -121,29 +121,12 @@ export function subscribeActiveLiveStreams(onUpdate, onError) {
       q,
       (snapshot) => {
         const lives = [];
-        const nowMs = Date.now();
-
         snapshot.forEach((docSnap) => {
-          const data = docSnap.data();
-          const updatedSeconds = data.updatedAt?.seconds || data.startedAt?.seconds || 0;
-          const updatedMs = updatedSeconds * 1000;
-
-          // 🛡️ Filtro Anti-Fantasmas: si no ha recibido latido en más de 45 segundos, se descarta y limpia
-          const isStale = updatedMs > 0 && (nowMs - updatedMs > 45000);
-
-          if (!isStale) {
-            lives.push({
-              id: docSnap.id,
-              ...data,
-            });
-          } else {
-            // Auto-limpieza en segundo plano de transmisiones huérfanas
-            try {
-              deleteDoc(doc(db, LIVE_COLLECTION, docSnap.id)).catch(() => {});
-            } catch (e) {}
-          }
+          lives.push({
+            id: docSnap.id,
+            ...docSnap.data(),
+          });
         });
-
         onUpdate(lives);
       },
       (error) => {
@@ -351,38 +334,51 @@ export async function sendViewerAnswer(hostId, viewerId, answer) {
 }
 
 /**
- * 📡 WebRTC Signaling: Agregar candidato ICE del Host usando arrayUnion (Atómico y sin colisiones)
+ * 📡 WebRTC Signaling: Agregar candidato ICE del Host usando arrayUnion (Sanitizado y atómico)
  */
 export async function addHostCandidate(hostId, viewerId, candidate) {
   if (!isFirebaseConfigured || !db || !hostId || !viewerId || !candidate) return;
+
+  const cleanCand = {
+    candidate: candidate.candidate || '',
+    sdpMid: candidate.sdpMid !== undefined && candidate.sdpMid !== null ? String(candidate.sdpMid) : '',
+    sdpMLineIndex: typeof candidate.sdpMLineIndex === 'number' ? candidate.sdpMLineIndex : 0,
+  };
+
   try {
     const viewerRef = doc(db, LIVE_COLLECTION, String(hostId), 'viewers', String(viewerId));
     await updateDoc(viewerRef, {
-      hostCandidates: arrayUnion(candidate),
+      hostCandidates: arrayUnion(cleanCand),
     });
   } catch (e) {
-    // Si el doc aún no existe con array, reintentar con merge
     try {
       const viewerRef = doc(db, LIVE_COLLECTION, String(hostId), 'viewers', String(viewerId));
-      await setDoc(viewerRef, { hostCandidates: [candidate] }, { merge: true });
+      await setDoc(viewerRef, { hostCandidates: [cleanCand] }, { merge: true });
     } catch (e2) {}
   }
 }
 
 /**
- * 📡 WebRTC Signaling: Agregar candidato ICE del Espectador usando arrayUnion (Atómico y sin colisiones)
+ * 📡 WebRTC Signaling: Agregar candidato ICE del Espectador usando arrayUnion (Sanitizado y atómico)
  */
 export async function addViewerCandidate(hostId, viewerId, candidate) {
   if (!isFirebaseConfigured || !db || !hostId || !viewerId || !candidate) return;
+
+  const cleanCand = {
+    candidate: candidate.candidate || '',
+    sdpMid: candidate.sdpMid !== undefined && candidate.sdpMid !== null ? String(candidate.sdpMid) : '',
+    sdpMLineIndex: typeof candidate.sdpMLineIndex === 'number' ? candidate.sdpMLineIndex : 0,
+  };
+
   try {
     const viewerRef = doc(db, LIVE_COLLECTION, String(hostId), 'viewers', String(viewerId));
     await updateDoc(viewerRef, {
-      viewerCandidates: arrayUnion(candidate),
+      viewerCandidates: arrayUnion(cleanCand),
     });
   } catch (e) {
     try {
       const viewerRef = doc(db, LIVE_COLLECTION, String(hostId), 'viewers', String(viewerId));
-      await setDoc(viewerRef, { viewerCandidates: [candidate] }, { merge: true });
+      await setDoc(viewerRef, { viewerCandidates: [cleanCand] }, { merge: true });
     } catch (e2) {}
   }
 }

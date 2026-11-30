@@ -58,15 +58,9 @@ export default function HeaderNav({
           </span>
         </button>
 
-        {/* Botón LIVE integrado */}
+        {/* Botón LIVE integrado: Abre la barra de transmisiones en vivo e historias */}
         <button 
-          onClick={() => {
-            if (activeLiveStreams && activeLiveStreams.length > 0 && onOpenLiveViewer) {
-              onOpenLiveViewer(activeLiveStreams[0]);
-            } else if (onToggleStories) {
-              onToggleStories();
-            }
-          }}
+          onClick={onToggleStories}
           className={`h-6 sm:h-6.5 transition-all active:scale-95 flex items-center gap-1 text-[9px] sm:text-[10px] font-bold rounded-full px-1.5 sm:px-2 border cursor-pointer shrink-0 ${
             activeLiveStreams && activeLiveStreams.length > 0
               ? 'bg-gradient-to-r from-red-600 to-pink-600 text-white font-black shadow-[0_0_12px_rgba(239,68,68,0.7)] border-red-500 animate-pulse'
@@ -76,7 +70,7 @@ export default function HeaderNav({
           }`}
           title={
             activeLiveStreams && activeLiveStreams.length > 0
-              ? `🔴 ¡Hay ${activeLiveStreams.length} transmisión en vivo! Toca para ver`
+              ? `🔴 ¡Hay ${activeLiveStreams.length} en vivo! Toca para ver los creadores al aire`
               : 'Ver Historias y En Vivos'
           }
         >

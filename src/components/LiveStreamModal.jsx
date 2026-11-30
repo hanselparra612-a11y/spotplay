@@ -209,6 +209,7 @@ export default function LiveStreamModal({
           };
 
           const processedViewerCandidates = new Set();
+          const pendingViewerCandidates = [];
 
           // Escuchar respuesta y candidatos del espectador
           const unsubViewerDoc = subscribeViewerDoc(hostId, viewerId, async (data) => {
@@ -218,19 +219,31 @@ export default function LiveStreamModal({
             if (data.answer && pc.signalingState === 'have-local-offer') {
               try {
                 await pc.setRemoteDescription(new RTCSessionDescription(data.answer));
+
+                // Aplicar candidatos que hayan llegado antes del answer
+                for (const c of pendingViewerCandidates) {
+                  try {
+                    await pc.addIceCandidate(new RTCIceCandidate(c));
+                  } catch (e) {}
+                }
+                pendingViewerCandidates.length = 0;
               } catch (err) {
                 console.warn('Error aplicando respuesta de espectador:', err);
               }
             }
 
             // 2. Candidatos ICE del espectador
-            if (Array.isArray(data.viewerCandidates) && pc.remoteDescription) {
+            if (Array.isArray(data.viewerCandidates)) {
               for (const c of data.viewerCandidates) {
                 if (c && c.candidate && !processedViewerCandidates.has(c.candidate)) {
                   processedViewerCandidates.add(c.candidate);
-                  try {
-                    await pc.addIceCandidate(new RTCIceCandidate(c));
-                  } catch (eCand) {}
+                  if (pc.remoteDescription) {
+                    try {
+                      await pc.addIceCandidate(new RTCIceCandidate(c));
+                    } catch (eCand) {}
+                  } else {
+                    pendingViewerCandidates.push(c);
+                  }
                 }
               }
             }

@@ -58,10 +58,21 @@ export default function LiveViewerModal({
     // Reportar entrada de espectador
     updateLiveViewers(hostId, 1);
 
+    let streamEndedDebounceTimer = null;
+
     const unsubDoc = subscribeLiveStreamDoc(hostId, (docData) => {
-      if (!docData || docData.status !== 'active') {
-        setStreamEnded(true);
+      if (!docData || docData.status === 'ended') {
+        if (!streamEndedDebounceTimer) {
+          streamEndedDebounceTimer = setTimeout(() => {
+            setStreamEnded(true);
+          }, 3500);
+        }
       } else {
+        if (streamEndedDebounceTimer) {
+          clearTimeout(streamEndedDebounceTimer);
+          streamEndedDebounceTimer = null;
+        }
+        setStreamEnded(false);
         setLiveDocData(docData);
         if (typeof docData.likes === 'number') setLikesCount(docData.likes);
       }
@@ -74,6 +85,7 @@ export default function LiveViewerModal({
     });
 
     return () => {
+      if (streamEndedDebounceTimer) clearTimeout(streamEndedDebounceTimer);
       unsubDoc();
       unsubComments();
       updateLiveViewers(hostId, -1);
@@ -135,6 +147,7 @@ export default function LiveViewerModal({
         };
 
         const processedHostCandidates = new Set();
+        const pendingHostCandidates = [];
 
         // Escuchar documento del espectador para recibir la oferta y candidatos del host
         unsubDoc = subscribeViewerDoc(hostId, viewerSessionId, async (data) => {
@@ -152,19 +165,31 @@ export default function LiveViewerModal({
                 type: 'answer',
                 sdp: answer.sdp,
               });
+
+              // Aplicar candidatos que hayan llegado antes de la oferta
+              for (const c of pendingHostCandidates) {
+                try {
+                  await pc.addIceCandidate(new RTCIceCandidate(c));
+                } catch (e) {}
+              }
+              pendingHostCandidates.length = 0;
             } catch (e) {
               console.warn('Error en respuesta WebRTC de espectador:', e);
             }
           }
 
           // 2. Procesar candidatos ICE del host en tiempo real
-          if (Array.isArray(data.hostCandidates) && pc.remoteDescription) {
+          if (Array.isArray(data.hostCandidates)) {
             for (const c of data.hostCandidates) {
               if (c && c.candidate && !processedHostCandidates.has(c.candidate)) {
                 processedHostCandidates.add(c.candidate);
-                try {
-                  await pc.addIceCandidate(new RTCIceCandidate(c));
-                } catch (eCand) {}
+                if (pc.remoteDescription) {
+                  try {
+                    await pc.addIceCandidate(new RTCIceCandidate(c));
+                  } catch (eCand) {}
+                } else {
+                  pendingHostCandidates.push(c);
+                }
               }
             }
           }
