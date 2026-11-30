@@ -251,10 +251,14 @@ export default function LiveViewerModal({
 
           if (remoteVideoRef.current && stream) {
             remoteVideoRef.current.srcObject = stream;
-            remoteVideoRef.current.muted = isMutedRef.current;
+            // Intentar reproducir con sonido inmediatamente si el navegador móvil lo permite tras el toque de entrada
+            remoteVideoRef.current.muted = false;
             remoteVideoRef.current.play().then(() => {
+              setIsMuted(false);
+              isMutedRef.current = false;
               setIsWebRtcConnected(true);
             }).catch(() => {
+              // Si la política de autoplay móvil restringe sonido inicial, reproducir silenciado y permitir desmutear con un tap
               if (remoteVideoRef.current) {
                 remoteVideoRef.current.muted = true;
                 remoteVideoRef.current.play().then(() => setIsWebRtcConnected(true)).catch(() => {});
@@ -264,8 +268,13 @@ export default function LiveViewerModal({
 
           if (remoteAudioRef.current && stream) {
             remoteAudioRef.current.srcObject = stream;
-            remoteAudioRef.current.muted = isMutedRef.current;
-            remoteAudioRef.current.play().catch(() => {});
+            remoteAudioRef.current.muted = false;
+            remoteAudioRef.current.play().catch(() => {
+              if (remoteAudioRef.current) {
+                remoteAudioRef.current.muted = true;
+                remoteAudioRef.current.play().catch(() => {});
+              }
+            });
           }
 
           setIsWebRtcConnected(true);

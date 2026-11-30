@@ -300,29 +300,15 @@ export default function LiveStreamModal({
 
           peerConnectionsRef.current[viewerId] = pc;
 
-          // Añadir pistas de video y audio del host
+          // Añadir pistas de video y audio del host a la conexión
           const currentMedia = streamRef.current || (videoRef.current && videoRef.current.srcObject);
           if (currentMedia) {
             currentMedia.getTracks().forEach((track) => {
-              pc.addTrack(track, currentMedia);
+              try {
+                pc.addTrack(track, currentMedia);
+              } catch (eTr) {}
             });
           }
-
-          // Optimizar transceivers para emitir a 30 FPS HD con bitrate fluido
-          try {
-            pc.getTransceivers().forEach((t) => {
-              t.direction = 'sendonly';
-              if (t.sender && t.sender.track && t.sender.track.kind === 'video' && t.sender.setParameters) {
-                const params = t.sender.getParameters();
-                if (!params.encodings || params.encodings.length === 0) {
-                  params.encodings = [{}];
-                }
-                params.encodings[0].maxBitrate = 1800000;
-                params.encodings[0].maxFramerate = 30;
-                t.sender.setParameters(params).catch(() => {});
-              }
-            });
-          } catch (tErr) {}
 
           // Enviar candidatos ICE del Host en tiempo real
           pc.onicecandidate = (event) => {
