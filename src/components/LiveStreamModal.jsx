@@ -44,6 +44,7 @@ import {
   sendHostOffer,
   subscribeViewerDoc,
   addHostCandidate,
+  keepLiveHeartbeat,
 } from '../firebase/liveStreamService';
 
 export default function LiveStreamModal({
@@ -259,11 +260,25 @@ export default function LiveStreamModal({
       }
     });
 
+    // 💓 Latido de vida continuo cada 15 segundos para confirmar que el stream sigue emitiendo
+    const heartbeatInterval = setInterval(() => {
+      keepLiveHeartbeat(hostId);
+    }, 15000);
+
+    // 🛡️ Limpieza inmediata si el streamer cierra la ventana o sale del navegador
+    const handleBrowserLeave = () => {
+      endLiveStream(hostId);
+    };
+    window.addEventListener('beforeunload', handleBrowserLeave);
+    window.addEventListener('pagehide', handleBrowserLeave);
+
     return () => {
+      window.removeEventListener('beforeunload', handleBrowserLeave);
+      window.removeEventListener('pagehide', handleBrowserLeave);
       clearTimeout(timer1);
       clearTimeout(timer2);
-      clearTimeout(timer3);
       clearInterval(frameInterval);
+      clearInterval(heartbeatInterval);
       unsubComments();
       unsubDoc();
       unsubViewers();

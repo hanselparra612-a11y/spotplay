@@ -90,6 +90,19 @@ export async function endLiveStream(hostId) {
 }
 
 /**
+ * Envía un latido de vida (heartbeat) para mantener el stream activo en la comunidad
+ */
+export async function keepLiveHeartbeat(hostId) {
+  if (!isFirebaseConfigured || !db || !hostId) return;
+  try {
+    const liveDocRef = doc(db, LIVE_COLLECTION, String(hostId));
+    await updateDoc(liveDocRef, {
+      updatedAt: serverTimestamp(),
+    });
+  } catch (e) {}
+}
+
+/**
  * Escucha en tiempo real todas las transmisiones activas
  */
 export function subscribeActiveLiveStreams(onUpdate, onError) {
@@ -108,12 +121,29 @@ export function subscribeActiveLiveStreams(onUpdate, onError) {
       q,
       (snapshot) => {
         const lives = [];
+        const nowMs = Date.now();
+
         snapshot.forEach((docSnap) => {
-          lives.push({
-            id: docSnap.id,
-            ...docSnap.data(),
-          });
+          const data = docSnap.data();
+          const updatedSeconds = data.updatedAt?.seconds || data.startedAt?.seconds || 0;
+          const updatedMs = updatedSeconds * 1000;
+
+          // 🛡️ Filtro Anti-Fantasmas: si no ha recibido latido en más de 45 segundos, se descarta y limpia
+          const isStale = updatedMs > 0 && (nowMs - updatedMs > 45000);
+
+          if (!isStale) {
+            lives.push({
+              id: docSnap.id,
+              ...data,
+            });
+          } else {
+            // Auto-limpieza en segundo plano de transmisiones huérfanas
+            try {
+              deleteDoc(doc(db, LIVE_COLLECTION, docSnap.id)).catch(() => {});
+            } catch (e) {}
+          }
         });
+
         onUpdate(lives);
       },
       (error) => {
