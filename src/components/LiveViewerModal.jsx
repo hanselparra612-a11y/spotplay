@@ -38,11 +38,21 @@ export default function LiveViewerModal({
   const [streamEnded, setStreamEnded] = useState(false);
   const [liveDocData, setLiveDocData] = useState(null);
   const [isWebRtcConnected, setIsWebRtcConnected] = useState(false);
-  const [viewerSessionId] = useState(() => (
-    currentUser?.id
-      ? `viewer_${currentUser.id}`
-      : `viewer_${currentUser?.username || 'anon'}`
-  ));
+  const [viewerSessionId] = useState(() => {
+    try {
+      let sid = sessionStorage.getItem('spotplay_live_viewer_sid');
+      if (!sid) {
+        const userPrefix = (currentUser?.id && currentUser.id !== 'guest')
+          ? currentUser.id
+          : (currentUser?.username && currentUser.username !== 'invitado' ? currentUser.username : 'user');
+        sid = `${userPrefix}_${Date.now().toString(36)}_${Math.random().toString(36).substring(2, 6)}`;
+        sessionStorage.setItem('spotplay_live_viewer_sid', sid);
+      }
+      return sid;
+    } catch (e) {
+      return `user_${Date.now().toString(36)}_${Math.random().toString(36).substring(2, 6)}`;
+    }
+  });
 
   const remoteVideoRef = useRef(null);
   const remoteAudioRef = useRef(null);

@@ -391,8 +391,8 @@ export function subscribeActiveViewers(hostId, onViewersChange) {
         const lastSeenMs = data.lastSeen?.toMillis
           ? data.lastSeen.toMillis()
           : (data.joinedAt?.toMillis ? data.joinedAt.toMillis() : now);
-        // Si no ha emitido señal en más de 25 segundos, se descarta y limpia
-        if (now - lastSeenMs < 25000) {
+        // Si no ha emitido señal en más de 45 segundos, se descarta y limpia
+        if (now - lastSeenMs < 45000) {
           list.push({ id: d.id, ...data });
         } else {
           deleteDoc(d.ref).catch(() => {});
