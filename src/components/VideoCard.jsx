@@ -21,7 +21,7 @@ import {
   X,
 } from 'lucide-react';
 import { formatNumber, formatTime, formatCOP, normalizeWhatsAppNumber, normalizeTelegramUser, getTelegramLink, buildProductOrderMessage } from '../utils/format';
-import { resolveMediaUrl } from '../utils/apiUrl';
+import { resolveMediaUrl, getAutoVideoThumbnail } from '../utils/apiUrl';
 import { getVideoBlobFromIndexedDB } from '../utils/videoDB';
 import { CURRENT_USER } from '../data/mockVideos';
 
@@ -153,7 +153,8 @@ function VideoCard({
   const [progress, setProgress] = useState(0);
   const [isCinemaMode, setIsCinemaMode] = useState(false);
   const [isFrameReady, setIsFrameReady] = useState(false);
-  const rawPoster = video.cover || video.thumbnail || (video.id ? `/uploads/thumbnails/${video.id}.jpg` : '');
+  const autoPoster = getAutoVideoThumbnail(video.videoUrl);
+  const rawPoster = video.cover || video.thumbnail || autoPoster || (video.id ? `/uploads/thumbnails/${video.id}.jpg` : '');
   const posterUrl = resolveMediaUrl(rawPoster);
 
   // 🚀 Estados para Aceleración y Scrubbing de Video en la Barra Horizontal
