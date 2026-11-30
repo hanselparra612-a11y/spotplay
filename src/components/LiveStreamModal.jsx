@@ -113,6 +113,48 @@ export default function LiveStreamModal({
 
   const hostId = currentUser?.id || 'user-1794726360816';
 
+  const currentUserRef = useRef(currentUser);
+  useEffect(() => {
+    currentUserRef.current = currentUser;
+  }, [currentUser]);
+
+  const liveTitleRef = useRef(liveTitle);
+  useEffect(() => {
+    liveTitleRef.current = liveTitle;
+  }, [liveTitle]);
+
+  // 💡 Pantalla SIEMPRE activa (Screen WakeLock) durante la transmisión para que el teléfono no se apague
+  useEffect(() => {
+    if (!isOpen) return;
+
+    let wakeLockSentinel = null;
+    const acquireWakeLock = async () => {
+      try {
+        if ('wakeLock' in navigator && navigator.wakeLock.request) {
+          wakeLockSentinel = await navigator.wakeLock.request('screen');
+        }
+      } catch (err) {}
+    };
+
+    acquireWakeLock();
+
+    const handleVisibilityChange = () => {
+      if (document.visibilityState === 'visible' && !wakeLockSentinel) {
+        acquireWakeLock();
+      }
+    };
+
+    document.addEventListener('visibilitychange', handleVisibilityChange);
+
+    return () => {
+      document.removeEventListener('visibilitychange', handleVisibilityChange);
+      if (wakeLockSentinel && wakeLockSentinel.release) {
+        wakeLockSentinel.release().catch(() => {});
+        wakeLockSentinel = null;
+      }
+    };
+  }, [isOpen]);
+
   const peerConnectionsRef = useRef({});
   const videoRef = useRef(null);
   const streamRef = useRef(null);
@@ -127,10 +169,10 @@ export default function LiveStreamModal({
 
     publishLiveStream({
       hostId,
-      hostUsername: currentUser?.username || 'spot play',
-      hostName: currentUser?.name || 'Spot play',
-      hostAvatar: currentUser?.avatar || '/icon-512.png',
-      title: liveTitle.trim() || '¡En Vivo en Spot Play! 🔴',
+      hostUsername: currentUserRef.current?.username || 'spot play',
+      hostName: currentUserRef.current?.name || 'Spot play',
+      hostAvatar: currentUserRef.current?.avatar || '/icon-512.png',
+      title: (liveTitleRef.current || '¡En Vivo en Spot Play! 🔴').trim(),
     });
 
     const unsubComments = subscribeLiveComments(hostId, (newComments) => {
@@ -190,10 +232,10 @@ export default function LiveStreamModal({
       }
     };
 
-    // Ráfaga inicial para mostrar imagen al instante, luego intervalo de 1.2s para respaldo fluido
+    // Ráfaga inicial para mostrar imagen al instante, luego intervalo de 700ms para respaldo fluido
     const timer1 = setTimeout(captureFrame, 200);
-    const timer2 = setTimeout(captureFrame, 700);
-    const frameInterval = setInterval(captureFrame, 1200);
+    const timer2 = setTimeout(captureFrame, 500);
+    const frameInterval = setInterval(captureFrame, 700);
 
     // 📡 WebRTC Signaling: Conectar video y audio en vivo P2P a los espectadores a 30fps fluidos
     const unsubViewers = subscribeActiveViewers(hostId, async (viewerList) => {
@@ -314,7 +356,7 @@ export default function LiveStreamModal({
 
       endLiveStream(hostId);
     };
-  }, [isLiveActive, hostId, currentUser, liveTitle]);
+  }, [isLiveActive, hostId]);
 
   // Detener la cámara y liberar físicamente el hardware
   const stopCamera = () => {

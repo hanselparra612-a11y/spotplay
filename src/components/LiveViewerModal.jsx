@@ -75,6 +75,38 @@ export default function LiveViewerModal({
     };
   }, [isOpen]);
 
+  // 💡 Pantalla SIEMPRE activa (Screen WakeLock): evita que el celular de Erik se suspenda o apague
+  useEffect(() => {
+    if (!isOpen) return;
+
+    let wakeLockSentinel = null;
+    const acquireWakeLock = async () => {
+      try {
+        if ('wakeLock' in navigator && navigator.wakeLock.request) {
+          wakeLockSentinel = await navigator.wakeLock.request('screen');
+        }
+      } catch (err) {}
+    };
+
+    acquireWakeLock();
+
+    const handleVisibilityChange = () => {
+      if (document.visibilityState === 'visible' && !wakeLockSentinel) {
+        acquireWakeLock();
+      }
+    };
+
+    document.addEventListener('visibilitychange', handleVisibilityChange);
+
+    return () => {
+      document.removeEventListener('visibilitychange', handleVisibilityChange);
+      if (wakeLockSentinel && wakeLockSentinel.release) {
+        wakeLockSentinel.release().catch(() => {});
+        wakeLockSentinel = null;
+      }
+    };
+  }, [isOpen]);
+
   const effectiveOnToggleFollow = onToggleFollow || onFollowCreator;
   const effectiveIsFollowing = isFollowing || isFollowingCreator;
 
