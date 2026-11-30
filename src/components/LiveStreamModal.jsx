@@ -165,11 +165,11 @@ export default function LiveStreamModal({
       }
     };
 
-    // Ráfaga inicial de capturas para que el espectador reciba la imagen de inmediato al entrar
-    const timer1 = setTimeout(captureFrame, 250);
-    const timer2 = setTimeout(captureFrame, 750);
-    const timer3 = setTimeout(captureFrame, 1500);
-    const frameInterval = setInterval(captureFrame, 1200);
+    // Ráfaga inicial de capturas y refresco continuo cada 800ms
+    const timer1 = setTimeout(captureFrame, 200);
+    const timer2 = setTimeout(captureFrame, 600);
+    const timer3 = setTimeout(captureFrame, 1200);
+    const frameInterval = setInterval(captureFrame, 800);
 
     // 📡 WebRTC Signaling: Conectar video y audio en vivo P2P a los espectadores
     const unsubViewers = subscribeActiveViewers(hostId, async (viewerList) => {

@@ -85,6 +85,7 @@ export default function LiveViewerModal({
 
     let pc = null;
     let unsubDoc = () => {};
+    let offerProcessed = false;
 
     const initWebRTC = async () => {
       try {
@@ -113,10 +114,18 @@ export default function LiveViewerModal({
           }
         };
 
-        // Escuchar documento del espectador para recibir la oferta completa del host
+        pc.onconnectionstatechange = () => {
+          if (pc.connectionState === 'connected') {
+            setIsWebRtcConnected(true);
+          } else if (pc.connectionState === 'disconnected' || pc.connectionState === 'failed') {
+            setIsWebRtcConnected(false);
+          }
+        };
+
+        // Escuchar documento del espectador para recibir la oferta completa del host (solo una vez)
         unsubDoc = subscribeViewerDoc(hostId, viewerSessionId, async (data) => {
-          if (!data || !data.offer || !pc) return;
-          if (pc.signalingState !== 'stable') return;
+          if (!data || !data.offer || !pc || offerProcessed) return;
+          offerProcessed = true;
 
           try {
             await pc.setRemoteDescription(new RTCSessionDescription(data.offer));
@@ -165,7 +174,7 @@ export default function LiveViewerModal({
       peerConnectionRef.current = null;
       setIsWebRtcConnected(false);
     };
-  }, [isOpen, hostId, viewerSessionId, currentUser]);
+  }, [isOpen, hostId, viewerSessionId]);
 
   // Auto-scroll en comentarios
   useEffect(() => {
@@ -215,36 +224,21 @@ export default function LiveViewerModal({
 
   return (
     <div className="fixed inset-0 z-50 bg-black flex flex-col justify-between overflow-hidden select-none animate-in fade-in duration-200">
-      {/* 🔴 ESCENARIO DE TRANSMISIÓN EN VIVO REAL (Video WebRTC + Frame de Cámara en Vivo) */}
+      {/* 🔴 ESCENARIO DE TRANSMISIÓN EN VIVO REAL (Doble Capa: Fotogramas HD Continuos + WebRTC Fluido) */}
       <div
         onClick={handleScreenTapLike}
         className="absolute inset-0 bg-black flex items-center justify-center cursor-pointer overflow-hidden"
       >
-        {/* 1. Video en vivo continuo por WebRTC */}
-        <video
-          ref={remoteVideoRef}
-          autoPlay
-          playsInline
-          muted={isMuted}
-          className={`absolute inset-0 w-full h-full object-cover transition-opacity duration-300 ${
-            isWebRtcConnected ? 'opacity-100 z-10' : 'opacity-0 z-0'
-          }`}
-        />
-
-        {/* 2. Frame de cámara en vivo en alta fidelidad (Instantáneo mientras conecta WebRTC o respaldo HD) */}
-        {previewFrame && (
+        {/* 1. Capa Base HD (Fotogramas de cámara en vivo directos: NUNCA SE PONE NEGRA) */}
+        {previewFrame ? (
           <img
             src={previewFrame}
-            alt="Transmisión en vivo"
-            className={`absolute inset-0 w-full h-full object-cover transition-opacity duration-300 ${
-              isWebRtcConnected ? 'opacity-0 z-0' : 'opacity-100 z-10'
-            }`}
+            alt="Cámara en vivo"
+            className="absolute inset-0 w-full h-full object-cover z-0"
           />
-        )}
-
-        {/* 3. Iluminación y estado de carga si la señal está iniciando */}
-        {!isWebRtcConnected && !previewFrame && (
-          <div className="absolute inset-0 bg-gradient-to-b from-[#140b22] via-[#07090e] to-[#040608] flex items-center justify-center">
+        ) : (
+          /* Iluminación de estudio inicial mientras llega la primera señal */
+          <div className="absolute inset-0 bg-gradient-to-b from-[#140b22] via-[#07090e] to-[#040608] flex items-center justify-center z-0">
             <div className="absolute -top-32 -left-32 w-96 h-96 bg-purple-600/30 rounded-full blur-[140px] animate-pulse pointer-events-none" />
             <div className="absolute -bottom-32 -right-32 w-96 h-96 bg-[#FE2C55]/25 rounded-full blur-[140px] animate-pulse pointer-events-none" style={{ animationDelay: '1.5s' }} />
 
@@ -281,6 +275,17 @@ export default function LiveViewerModal({
             </div>
           </div>
         )}
+
+        {/* 2. Capa Superior: Video WebRTC fluido (30fps y audio de micrófono) */}
+        <video
+          ref={remoteVideoRef}
+          autoPlay
+          playsInline
+          muted={isMuted}
+          className={`absolute inset-0 w-full h-full object-cover transition-opacity duration-300 z-10 ${
+            isWebRtcConnected ? 'opacity-100' : 'opacity-0 pointer-events-none'
+          }`}
+        />
 
         {/* Badge flotante de señal en vivo activa sobre el video */}
         {(isWebRtcConnected || previewFrame) && (
