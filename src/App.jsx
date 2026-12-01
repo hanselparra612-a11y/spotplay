@@ -19,7 +19,7 @@ import ProfileView from './components/ProfileView';
 import ExploreView from './components/ExploreView';
 import InboxView from './components/InboxView';
 import CreateMenuModal from './components/CreateMenuModal';
-import MasterPinModal from './components/MasterPinModal';
+import MasterPinModal, { syncMasterPinFromCloud } from './components/MasterPinModal';
 import PwaInstallBanner from './components/PwaInstallBanner';
 import ReportModal from './components/ReportModal';
 
@@ -235,11 +235,18 @@ export default function App() {
     }
   });
   const [isMasterPinModalOpen, setIsMasterPinModalOpen] = useState(false);
+  const [masterPinChangeMode, setMasterPinChangeMode] = useState(false);
+  const [masterPinVersion, setMasterPinVersion] = useState(0);
+
+  useEffect(() => {
+    syncMasterPinFromCloud().catch(() => {});
+  }, []);
 
   const handleRequestMasterAccess = () => {
     if (isMasterAdminAuthenticated) {
       setIsAdminOpen(true);
     } else {
+      setMasterPinChangeMode(false);
       setIsMasterPinModalOpen(true);
     }
   };
@@ -254,6 +261,8 @@ export default function App() {
     } catch {}
     setCurrentUser(CURRENT_USER);
     setIsMasterPinModalOpen(false);
+    setMasterPinChangeMode(false);
+    setIsAdminOpen(true);
   };
 
   const handleLockMasterAdmin = () => {
@@ -2474,9 +2483,14 @@ export default function App() {
               onToggleVerification={handleToggleVerification}
               onTogglePinVideo={handleTogglePinVideo}
               onToggleHideVideo={handleToggleHideVideo}
+              onDeleteVideo={handleDeleteVideo}
               onBroadcastNotification={handleBroadcastNotification}
               onLock={handleLockMasterAdmin}
-              onChangePin={() => setIsMasterPinModalOpen(true)}
+              pinVersion={masterPinVersion}
+              onChangePin={() => {
+                setMasterPinChangeMode(true);
+                setIsMasterPinModalOpen(true);
+              }}
               onOpenVitrinaAdmin={() => {
                 setIsAdminOpen(false);
                 setVitrinaOpenStore(false);
@@ -2488,10 +2502,15 @@ export default function App() {
           </Suspense>
         )}
 
-        {/* 🔐 Modal de PIN de Seguridad Maestro (Solo Dueño) */}
+        {/* 🔐 Modal de PIN de Seguridad Maestro (Solo Dueño - 4 a 8 dígitos) */}
         <MasterPinModal
           isOpen={isMasterPinModalOpen}
-          onClose={() => setIsMasterPinModalOpen(false)}
+          initialChangeMode={masterPinChangeMode}
+          onPinUpdated={() => setMasterPinVersion((prev) => prev + 1)}
+          onClose={() => {
+            setIsMasterPinModalOpen(false);
+            setMasterPinChangeMode(false);
+          }}
           onSuccess={handleMasterPinSuccess}
         />
 

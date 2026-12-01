@@ -22,6 +22,8 @@ import {
   Flag,
   ShoppingBag,
   ChevronRight,
+  RefreshCw,
+  Trash2,
 } from 'lucide-react';
 import {
   loadPersistedReports,
@@ -39,6 +41,7 @@ import {
   loadAdMobMetrics,
   trackAdImpression,
 } from '../services/admobService';
+import { getMasterPin } from './MasterPinModal';
 
 export default function AdminMasterDashboard({
   isOpen,
@@ -49,14 +52,50 @@ export default function AdminMasterDashboard({
   onToggleVerification,
   onTogglePinVideo,
   onToggleHideVideo,
+  onDeleteVideo,
   onBroadcastNotification,
   onLock,
   onChangePin,
   onOpenVitrinaAdmin,
+  pinVersion = 0,
   initialTab = 'overview',
 }) {
   const [activeTab, setActiveTab] = useState(initialTab);
-  // 'overview' | 'admob' | 'creators' | 'moderation' | 'broadcast' | 'settings' | 'accounting'
+  const [platformSettings, setPlatformSettings] = useState(loadPlatformSettings);
+  const [reports, setReports] = useState(loadPersistedReports);
+  const [broadcastHistory, setBroadcastHistory] = useState(loadPersistedBroadcasts);
+  const [admobConfig, setAdmobConfig] = useState(loadAdMobConfig);
+  const [admobMetrics, setAdmobMetrics] = useState(loadAdMobMetrics);
+  const [admobSaved, setAdmobSaved] = useState(false);
+  const [adminNotice, setAdminNotice] = useState('');
+  const [currentPinLen, setCurrentPinLen] = useState(() => getMasterPin().length);
+
+  // Notificación Push Masiva
+  const [broadcastTitle, setBroadcastTitle] = useState('✨ ¡Nuevos videos tendencia en Spot Play!');
+  const [broadcastMessage, setBroadcastMessage] = useState('Descubre el nuevo talento de la comunidad, comenta tus videos favoritos y explora la Vitrina comercial.');
+  const [broadcastTarget, setBroadcastTarget] = useState('all');
+
+  const showNotice = (msg) => {
+    setAdminNotice(msg);
+    setTimeout(() => {
+      setAdminNotice((prev) => (prev === msg ? '' : prev));
+    }, 3200);
+  };
+
+  const refreshAdminState = () => {
+    setReports(loadPersistedReports());
+    setBroadcastHistory(loadPersistedBroadcasts());
+    setAdmobConfig(loadAdMobConfig());
+    setAdmobMetrics(loadAdMobMetrics());
+    setPlatformSettings(loadPlatformSettings());
+    setCurrentPinLen(getMasterPin().length);
+  };
+
+  useEffect(() => {
+    if (isOpen) {
+      refreshAdminState();
+    }
+  }, [isOpen, pinVersion]);
 
   useEffect(() => {
     const handleKeyDown = (e) => {
@@ -67,19 +106,6 @@ export default function AdminMasterDashboard({
     window.addEventListener('keydown', handleKeyDown);
     return () => window.removeEventListener('keydown', handleKeyDown);
   }, [onClose]);
-
-  const [platformSettings, setPlatformSettings] = useState(loadPlatformSettings);
-  const [reports, setReports] = useState(loadPersistedReports);
-
-  // Google AdMob Oficial (100% Google Play Safe)
-  const [admobConfig, setAdmobConfig] = useState(loadAdMobConfig);
-  const [admobMetrics, setAdmobMetrics] = useState(loadAdMobMetrics);
-  const [admobSaved, setAdmobSaved] = useState(false);
-
-  // Notificación Push Masiva
-  const [broadcastTitle, setBroadcastTitle] = useState('✨ ¡Nuevos videos tendencia en Spot Play!');
-  const [broadcastMessage, setBroadcastMessage] = useState('Descubre el nuevo talento de la comunidad, comenta tus videos favoritos y explora la Vitrina comercial.');
-  const [broadcastTarget, setBroadcastTarget] = useState('all');
 
   if (!isOpen) return null;
 
@@ -97,24 +123,25 @@ export default function AdminMasterDashboard({
   const admobEarnedCOP = Math.round(admobEarnedUSD * admobRate);
   const admobEcpmUSD = Number(admobMetrics?.ecpmUSD ?? admobMetrics?.averageECPM ?? 1.85);
   const admobImpressions = Number(admobMetrics?.impressions ?? 0);
+  const pendingReportsCount = reports.filter((r) => r.status === 'PENDING_REVIEW').length;
 
   const handleSaveAdMobConfig = (e) => {
     e.preventDefault();
     saveAdMobConfig(admobConfig);
     setAdmobSaved(true);
     setTimeout(() => setAdmobSaved(false), 2500);
-    alert('✅ Configuración oficial de Google AdMob guardada exitosamente.');
+    showNotice('✅ Configuración oficial de Google AdMob guardada.');
   };
 
   const handleSimulateAdImpression = () => {
     const updated = trackAdImpression();
     setAdmobMetrics(updated);
-    alert('✅ Se registró 1 impresión publicitaria de prueba en las métricas de AdMob.');
+    showNotice('🧪 +1 impresión publicitaria registrada en AdMob.');
   };
 
   const handleSaveSettings = () => {
     savePlatformSettings(platformSettings);
-    alert('✅ Configuración general de Spot Play guardada.');
+    showNotice('✅ Ajustes generales de Spot Play guardados.');
   };
 
   const handleSendBroadcast = (e) => {
@@ -127,7 +154,8 @@ export default function AdminMasterDashboard({
         target: broadcastTarget,
       });
     }
-    alert('📢 Comunicado enviado exitosamente a la comunidad.');
+    setTimeout(() => setBroadcastHistory(loadPersistedBroadcasts()), 150);
+    showNotice('📢 Comunicado enviado a toda la comunidad.');
   };
 
   const handleDownloadAccountingReport = () => {
@@ -135,6 +163,8 @@ export default function AdminMasterDashboard({
       'Concepto,Valor',
       `Videos Publicados,${videos.length}`,
       `Creadores Activos,${creators.length}`,
+      `Vistas Totales,${totalViews}`,
+      `Me Gusta Totales,${totalLikes}`,
       `Impresiones Google AdMob,${admobImpressions}`,
       `Ingresos Estimados AdMob (USD),$${admobEarnedUSD.toFixed(2)}`,
       `Ingresos Estimados AdMob (COP),$${admobEarnedCOP}`,
@@ -146,11 +176,12 @@ export default function AdminMasterDashboard({
     a.download = `reporte_spotplay_${new Date().toISOString().slice(0, 10)}.csv`;
     a.click();
     URL.revokeObjectURL(url);
+    showNotice('📥 Reporte contable CSV descargado.');
   };
 
   const navItems = [
     { id: 'overview', label: 'Resumen', icon: TrendingUp },
-    { id: 'moderation', label: 'Moderación', icon: Shield },
+    { id: 'moderation', label: 'Moderación', icon: Shield, badge: pendingReportsCount },
     { id: 'creators', label: 'Creadores', icon: Users },
     { id: 'broadcast', label: 'Difusión', icon: Radio },
     { id: 'admob', label: 'Google AdMob', icon: Smartphone },
@@ -160,20 +191,47 @@ export default function AdminMasterDashboard({
 
   return (
     <div className="fixed inset-0 z-[120] bg-black/90 backdrop-blur-xl flex items-center justify-center p-0 sm:p-4 animate-in fade-in duration-200 select-none">
-      <div className="w-full max-w-[440px] h-[100dvh] sm:h-[92vh] bg-[#0b0e15] sm:rounded-3xl sm:border border-amber-400/30 shadow-[0_0_50px_rgba(0,0,0,0.95)] flex flex-col overflow-hidden text-white">
+      <div className="w-full max-w-[440px] h-[100dvh] sm:h-[92vh] bg-[#0b0e15] sm:rounded-3xl sm:border border-amber-400/30 shadow-[0_0_50px_rgba(0,0,0,0.95)] flex flex-col overflow-hidden text-white relative">
+        {/* Banner flotante de confirmación interna */}
+        {adminNotice && (
+          <div className="absolute top-16 left-4 right-4 z-30 px-3.5 py-2.5 rounded-2xl bg-emerald-950/95 border border-emerald-400/50 text-emerald-200 text-xs font-bold shadow-[0_8px_25px_rgba(0,0,0,0.75)] flex items-center justify-between animate-in fade-in slide-in-from-top-2 duration-200">
+            <span>{adminNotice}</span>
+            <button
+              type="button"
+              onClick={() => setAdminNotice('')}
+              className="text-emerald-300 hover:text-white ml-2 cursor-pointer"
+            >
+              <X size={14} />
+            </button>
+          </div>
+        )}
+
         {/* Header */}
         <header className="shrink-0 px-4 pt-[max(12px,env(safe-area-inset-top,12px))] pb-3 bg-gradient-to-r from-[#141824] to-[#0d1018] border-b border-white/10">
-          <div className="flex items-center justify-between mb-3">
-            <div className="flex items-center gap-2.5">
-              <div className="w-9 h-9 rounded-xl bg-gradient-to-tr from-amber-400 to-[#ffa000] text-black flex items-center justify-center shadow-md">
+          <div className="flex items-center justify-between mb-3 gap-2">
+            <div className="flex items-center gap-2.5 min-w-0">
+              <div className="w-9 h-9 rounded-xl bg-gradient-to-tr from-amber-400 to-[#ffa000] text-black flex items-center justify-center shadow-md shrink-0">
                 <Crown size={19} className="stroke-[2.5]" />
               </div>
-              <div>
-                <h2 className="text-sm font-black tracking-wide text-white">Panel Maestro Spot Play</h2>
-                <p className="text-[10px] text-amber-400 font-semibold">Administración Oficial · Fase 1</p>
+              <div className="min-w-0">
+                <h2 className="text-sm font-black tracking-wide text-white truncate">Panel Maestro Spot Play</h2>
+                <p className="text-[10px] text-amber-400 font-semibold truncate">
+                  Administración Oficial · PIN {currentPinLen} dígitos
+                </p>
               </div>
             </div>
-            <div className="flex items-center gap-2 shrink-0">
+            <div className="flex items-center gap-1.5 shrink-0">
+              <button
+                type="button"
+                onClick={() => {
+                  refreshAdminState();
+                  showNotice('🔄 Datos del Panel Maestro sincronizados.');
+                }}
+                className="w-8 h-8 rounded-full bg-white/5 hover:bg-white/15 border border-white/10 flex items-center justify-center text-amber-300 hover:text-white transition-colors cursor-pointer"
+                title="Actualizar métricas"
+              >
+                <RefreshCw size={14} />
+              </button>
               {onOpenVitrinaAdmin && (
                 <button
                   type="button"
@@ -186,6 +244,7 @@ export default function AdminMasterDashboard({
                 </button>
               )}
               <button
+                type="button"
                 onClick={onClose}
                 className="w-8 h-8 rounded-full bg-white/10 hover:bg-white/20 flex items-center justify-center text-zinc-300 hover:text-white cursor-pointer"
                 title="Cerrar panel"
@@ -203,6 +262,7 @@ export default function AdminMasterDashboard({
               return (
                 <button
                   key={tab.id}
+                  type="button"
                   onClick={() => setActiveTab(tab.id)}
                   className={`px-3 py-1.5 rounded-xl text-[11px] font-bold flex items-center gap-1.5 shrink-0 transition-all cursor-pointer ${
                     isSelected
@@ -212,6 +272,11 @@ export default function AdminMasterDashboard({
                 >
                   <Icon size={13} />
                   <span>{tab.label}</span>
+                  {tab.badge > 0 && (
+                    <span className={`px-1.5 py-0.2 rounded-full text-[9px] font-black ${isSelected ? 'bg-black text-amber-400' : 'bg-red-500 text-white'}`}>
+                      {tab.badge}
+                    </span>
+                  )}
                 </button>
               );
             })}
@@ -268,6 +333,27 @@ export default function AdminMasterDashboard({
                     </div>
                   </div>
                   <ChevronRight size={18} className="text-[#ffb800] shrink-0" />
+                </button>
+              )}
+
+              {onChangePin && (
+                <button
+                  type="button"
+                  onClick={onChangePin}
+                  className="w-full p-3 rounded-2xl bg-white/5 hover:bg-white/10 border border-amber-400/30 flex items-center justify-between gap-2 text-left transition-all active:scale-[0.99] cursor-pointer"
+                >
+                  <div className="flex items-center gap-2.5 min-w-0">
+                    <div className="w-8 h-8 rounded-xl bg-amber-400/15 border border-amber-400/35 flex items-center justify-center text-amber-300 shrink-0">
+                      <KeyRound size={15} />
+                    </div>
+                    <div className="min-w-0">
+                      <p className="text-xs font-bold text-white truncate">Seguridad PIN Maestro ({currentPinLen} dígitos)</p>
+                      <p className="text-[10px] text-zinc-400 truncate">Cambiar clave actual a 4–8 dígitos</p>
+                    </div>
+                  </div>
+                  <span className="px-2.5 py-1 rounded-lg bg-amber-400/20 text-amber-300 font-bold text-[10.5px] shrink-0">
+                    Cambiar
+                  </span>
                 </button>
               )}
 
@@ -347,7 +433,7 @@ export default function AdminMasterDashboard({
                 onClick={handleSimulateAdImpression}
                 className="w-full py-2 rounded-xl bg-white/5 hover:bg-white/10 border border-white/10 text-zinc-300 font-bold text-xs cursor-pointer"
               >
-                Registrar impresión de prueba
+                Registrar impresión de prueba (+1)
               </button>
             </div>
           )}
@@ -371,8 +457,8 @@ export default function AdminMasterDashboard({
                     key={c.id || idx}
                     className="p-3 rounded-2xl bg-white/5 border border-white/10 flex items-center justify-between"
                   >
-                    <div className="flex items-center gap-2.5">
-                      <div className="relative">
+                    <div className="flex items-center gap-2.5 min-w-0">
+                      <div className="relative shrink-0">
                         <img src={c.avatar} alt={c.username} className="w-10 h-10 rounded-full object-cover border border-white/20" />
                         {c.isVerified && (
                           <span className="absolute -bottom-1 -right-1 w-4 h-4 bg-cyan-400 text-black rounded-full flex items-center justify-center text-[10px] font-black shadow">
@@ -380,15 +466,19 @@ export default function AdminMasterDashboard({
                           </span>
                         )}
                       </div>
-                      <div>
-                        <span className="font-bold text-white text-xs block">@{c.username}</span>
-                        <p className="text-[10px] text-zinc-400">{c.name}</p>
+                      <div className="min-w-0">
+                        <span className="font-bold text-white text-xs block truncate">@{c.username}</span>
+                        <p className="text-[10px] text-zinc-400 truncate">{c.name}</p>
                       </div>
                     </div>
 
                     <button
-                      onClick={() => onToggleVerification && onToggleVerification(c.id)}
-                      className={`px-3 py-1.5 rounded-xl text-[10px] font-bold border transition-all active:scale-95 cursor-pointer ${
+                      type="button"
+                      onClick={() => {
+                        if (onToggleVerification) onToggleVerification(c.id);
+                        showNotice(c.isVerified ? `Chulo retirado a @${c.username}` : `✓ @${c.username} verificado`);
+                      }}
+                      className={`px-3 py-1.5 rounded-xl text-[10px] font-bold border transition-all active:scale-95 cursor-pointer shrink-0 ${
                         c.isVerified
                           ? 'bg-cyan-500/20 border-cyan-400 text-cyan-300'
                           : 'bg-white/10 border-white/10 text-zinc-300 hover:text-white'
@@ -460,13 +550,13 @@ export default function AdminMasterDashboard({
                   <Radio size={14} className="text-amber-400" />
                   <span>Historial Reciente</span>
                 </h4>
-                {loadPersistedBroadcasts().length === 0 ? (
+                {broadcastHistory.length === 0 ? (
                   <p className="text-[11px] text-zinc-500 italic p-3 bg-white/5 rounded-xl border border-white/5">
                     No se han emitido comunicados recientemente.
                   </p>
                 ) : (
                   <div className="space-y-2 max-h-48 overflow-y-auto no-scrollbar">
-                    {loadPersistedBroadcasts().map((b) => (
+                    {broadcastHistory.map((b) => (
                       <div key={b.id} className="p-2.5 bg-white/5 border border-white/10 rounded-xl space-y-1">
                         <div className="flex items-center justify-between">
                           <span className="text-[11px] font-bold text-amber-300 truncate">{b.title}</span>
@@ -493,7 +583,7 @@ export default function AdminMasterDashboard({
                     <h4 className="text-xs font-black text-white flex items-center gap-2">
                       <span>Denuncias de la Comunidad</span>
                       <span className="px-1.5 py-0.2 bg-red-500/30 text-red-300 rounded text-[9px] font-bold border border-red-500/40">
-                        {reports.filter((r) => r.status === 'PENDING_REVIEW').length} pendientes
+                        {pendingReportsCount} pendientes
                       </span>
                     </h4>
                     <p className="text-[10px] text-zinc-400">Cumplimiento de normas UGC Google Play</p>
@@ -520,21 +610,25 @@ export default function AdminMasterDashboard({
                         )}
                         <div className="flex items-center gap-1.5 pt-1">
                           <button
+                            type="button"
                             onClick={() => {
-                              onToggleHideVideo && onToggleHideVideo(rep.videoId);
+                              if (onToggleHideVideo) onToggleHideVideo(rep.videoId);
                               const updated = reports.map((r) => (r.id === rep.id ? { ...r, status: 'RESOLVED' } : r));
                               setReports(updated);
                               savePersistedReports(updated);
+                              showNotice('🚫 Video ocultado y denuncia resuelta.');
                             }}
                             className="px-2.5 py-1 bg-red-600 hover:bg-red-500 text-white font-bold text-[10px] rounded-lg cursor-pointer"
                           >
                             Ocultar Video
                           </button>
                           <button
+                            type="button"
                             onClick={() => {
                               const updated = reports.filter((r) => r.id !== rep.id);
                               setReports(updated);
                               savePersistedReports(updated);
+                              showNotice('✓ Denuncia desestimada.');
                             }}
                             className="px-2.5 py-1 bg-white/10 hover:bg-white/20 text-zinc-300 font-bold text-[10px] rounded-lg cursor-pointer"
                           >
@@ -550,7 +644,7 @@ export default function AdminMasterDashboard({
               <div className="flex items-center justify-between pt-1">
                 <div>
                   <h3 className="font-bold text-white text-xs">Control de Videos Publicados</h3>
-                  <p className="text-[10px] text-zinc-400">Fija videos destacados u oculta publicaciones.</p>
+                  <p className="text-[10px] text-zinc-400">Fija videos destacados, oculta o elimina publicaciones.</p>
                 </div>
                 <span className="text-[10px] text-zinc-400 font-bold">{videos.length} videos</span>
               </div>
@@ -573,7 +667,11 @@ export default function AdminMasterDashboard({
 
                     <div className="flex items-center gap-1 shrink-0">
                       <button
-                        onClick={() => onTogglePinVideo && onTogglePinVideo(vid.id)}
+                        type="button"
+                        onClick={() => {
+                          if (onTogglePinVideo) onTogglePinVideo(vid.id);
+                          showNotice(vid.isPinned ? 'Video desfijado.' : '📌 Video fijado al inicio.');
+                        }}
                         className={`p-1.5 rounded-lg border text-xs transition-colors cursor-pointer ${
                           vid.isPinned ? 'bg-amber-400 text-black border-amber-400 font-bold' : 'bg-white/5 text-zinc-400 border-white/10 hover:text-white'
                         }`}
@@ -583,7 +681,11 @@ export default function AdminMasterDashboard({
                       </button>
 
                       <button
-                        onClick={() => onToggleHideVideo && onToggleHideVideo(vid.id)}
+                        type="button"
+                        onClick={() => {
+                          if (onToggleHideVideo) onToggleHideVideo(vid.id);
+                          showNotice(vid.isHidden ? '👁️ Video restaurado en el feed.' : '🚫 Video ocultado del feed.');
+                        }}
                         className={`p-1.5 rounded-lg border text-xs transition-colors cursor-pointer ${
                           vid.isHidden
                             ? 'bg-emerald-600/20 border-emerald-500/40 text-emerald-300'
@@ -593,6 +695,22 @@ export default function AdminMasterDashboard({
                       >
                         {vid.isHidden ? <Eye size={13} /> : <EyeOff size={13} />}
                       </button>
+
+                      {onDeleteVideo && (
+                        <button
+                          type="button"
+                          onClick={() => {
+                            if (window.confirm(`¿Eliminar definitivamente el video "${vid.description || vid.id}"?`)) {
+                              onDeleteVideo(vid.id);
+                              showNotice('🗑️ Video eliminado permanentemente.');
+                            }
+                          }}
+                          className="p-1.5 rounded-lg border border-red-500/30 bg-red-950/40 hover:bg-red-600 text-red-300 hover:text-white text-xs transition-colors cursor-pointer"
+                          title="Eliminar definitivamente"
+                        >
+                          <Trash2 size={13} />
+                        </button>
+                      )}
                     </div>
                   </div>
                 ))}
@@ -603,6 +721,32 @@ export default function AdminMasterDashboard({
           {/* 6. AJUSTES GENERALES Y PIN MAESTRO */}
           {activeTab === 'settings' && (
             <div className="space-y-3.5 text-xs">
+              {onChangePin && (
+                <div className="p-4 rounded-2xl bg-gradient-to-r from-amber-500/15 via-[#161924] to-[#10131c] border border-amber-400/40 space-y-2.5 shadow-md">
+                  <div className="flex items-center justify-between gap-2">
+                    <div className="flex items-center gap-2.5 min-w-0">
+                      <div className="w-9 h-9 rounded-xl bg-amber-400/20 border border-amber-400/40 flex items-center justify-center text-amber-300 shrink-0">
+                        <KeyRound size={17} />
+                      </div>
+                      <div className="min-w-0">
+                        <h3 className="font-black text-white text-xs">PIN Maestro de Seguridad</h3>
+                        <p className="text-[10.5px] text-amber-300 font-semibold">
+                          Clave actual activa: {currentPinLen} dígitos (soporta 4 a 8 dígitos)
+                        </p>
+                      </div>
+                    </div>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={onChangePin}
+                    className="w-full py-2.5 px-3.5 rounded-xl bg-gradient-to-r from-amber-400 to-[#ffa000] hover:brightness-105 text-black font-black text-xs uppercase tracking-wide flex items-center justify-center gap-2 shadow-md active:scale-95 transition-all cursor-pointer"
+                  >
+                    <KeyRound size={14} className="stroke-[2.5]" />
+                    <span>Gestionar / Cambiar PIN Maestro (4–8 dígitos)</span>
+                  </button>
+                </div>
+              )}
+
               <div className="p-3.5 rounded-2xl bg-white/5 border border-white/10 space-y-3">
                 <h3 className="font-bold text-white text-xs">Reglas Generales de la Plataforma</h3>
                 <label className="flex items-center justify-between cursor-pointer">
@@ -626,25 +770,11 @@ export default function AdminMasterDashboard({
                 <button
                   type="button"
                   onClick={handleSaveSettings}
-                  className="w-full py-2.5 bg-gradient-to-r from-amber-400 to-[#ffa000] text-black font-black text-xs uppercase tracking-wider rounded-xl shadow-md cursor-pointer"
+                  className="w-full py-2.5 bg-gradient-to-r from-amber-400 to-[#ffa000] text-black font-black text-xs uppercase tracking-wider rounded-xl shadow-md active:scale-95 cursor-pointer"
                 >
                   Guardar Ajustes
                 </button>
               </div>
-
-              {onChangePin && (
-                <button
-                  type="button"
-                  onClick={onChangePin}
-                  className="w-full p-3.5 rounded-2xl bg-white/5 hover:bg-white/10 border border-amber-400/30 flex items-center justify-between text-amber-300 font-bold cursor-pointer"
-                >
-                  <span className="flex items-center gap-2">
-                    <KeyRound size={15} />
-                    <span>Gestionar PIN Maestro de Acceso</span>
-                  </span>
-                  <span>Cambiar</span>
-                </button>
-              )}
             </div>
           )}
 

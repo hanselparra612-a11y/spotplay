@@ -103,10 +103,14 @@ export default function VitrinaView({
         const waFallback = `https://api.whatsapp.com/send?text=${encodeURIComponent(fullText)}`;
         window.open(waFallback, '_blank', 'noopener,noreferrer');
       }
+
+      if (event.data && event.data.type === 'SPOTPLAY_OPEN_ADMIN') {
+        if (onReturnToAdmin) onReturnToAdmin();
+      }
     };
     window.addEventListener('message', handleMessage);
     return () => window.removeEventListener('message', handleMessage);
-  }, [onBack, onOpenAuth]);
+  }, [onBack, onOpenAuth, onReturnToAdmin]);
 
   const dispatchStoreTarget = useCallback((target) => {
     if (!target || !iframeRef.current || !iframeRef.current.contentWindow) return;
@@ -202,7 +206,7 @@ export default function VitrinaView({
   const baseUrl = isLocal ? 'http://127.0.0.1:4000/' : tunnelVitrinaUrl;
 
   const params = new URLSearchParams();
-  params.set('v', '30.4');
+  params.set('v', '30.5');
   params.set('embedded', '1');
   if (typeof window !== 'undefined') {
     const origin = isNative ? 'https://spotplay-lime.vercel.app' : window.location.origin;
