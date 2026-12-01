@@ -16,6 +16,7 @@ import {
 import { db, isFirebaseConfigured } from './config';
 import { INITIAL_VIDEOS } from '../data/mockVideos';
 import { uploadVideoToCloudinary } from '../services/cloudinaryService';
+import { uploadVideoToR2 } from '../services/r2Service';
 
 const COLLECTION_NAME = 'videos';
 
@@ -151,21 +152,43 @@ export function subscribeDeletedVideoIds(onUpdate) {
 }
 
 /**
- * Sube un archivo de video a Cloudinary (CDN de alta velocidad) y guarda el documento en Firestore
+ * Sube un archivo de video priorizando Cloudflare R2 ($0 banda ancha ilimitada),
+ * con respaldo automático a Cloudinary si R2 aún no tiene llaves configuradas.
  */
 export async function uploadVideoToFirebase(file, videoMeta, onProgress) {
   let downloadURL = '';
   let cloudThumbnail = '';
 
+  // 1. Intentar subida directa a Cloudflare R2 ($0 de salida / banda ancha)
   try {
-    const cloudRes = await uploadVideoToCloudinary(file, (prog) => {
-      if (onProgress) onProgress(prog);
-    });
-    downloadURL = cloudRes.videoUrl;
-    cloudThumbnail = cloudRes.thumbnail;
-  } catch (cloudErr) {
-    console.error('Error al subir video a Cloudinary:', cloudErr);
-    throw cloudErr;
+    const r2Res = await uploadVideoToR2(
+      file,
+      videoMeta.thumbnail || videoMeta.cover || '',
+      (prog) => {
+        if (onProgress) onProgress(prog);
+      }
+    );
+    if (r2Res && r2Res.configured && r2Res.videoUrl) {
+      downloadURL = r2Res.videoUrl;
+      cloudThumbnail = r2Res.thumbnail || '';
+      console.log('⚡ Video almacenado en Cloudflare R2 ($0 banda ancha):', downloadURL);
+    }
+  } catch (r2Err) {
+    console.warn('Subida a Cloudflare R2 no disponible aún, usando respaldo automático:', r2Err?.message);
+  }
+
+  // 2. Respaldo automático a Cloudinary si R2 aún no está activo
+  if (!downloadURL) {
+    try {
+      const cloudRes = await uploadVideoToCloudinary(file, (prog) => {
+        if (onProgress) onProgress(prog);
+      });
+      downloadURL = cloudRes.videoUrl;
+      cloudThumbnail = cloudRes.thumbnail;
+    } catch (cloudErr) {
+      console.error('Error al subir video al servidor de medios:', cloudErr);
+      throw cloudErr;
+    }
   }
 
   // 2. Guardar metadata en Firestore

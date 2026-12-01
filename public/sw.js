@@ -23,7 +23,7 @@ self.addEventListener('activate', (event) => {
 
 function isCacheableImage(url) {
   return (
-    (url.includes('res.cloudinary.com') || url.includes('/uploads/thumbnails/')) &&
+    (url.includes('res.cloudinary.com') || url.includes('.r2.dev/') || url.includes('/uploads/thumbnails/')) &&
     /\.(jpg|jpeg|png|webp|avif)(\?|$)/i.test(url)
   );
 }
