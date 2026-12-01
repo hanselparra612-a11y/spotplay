@@ -26,18 +26,79 @@ export default function VitrinaView({
     return () => clearInterval(interval);
   }, []);
 
-  // Escuchar mensajes nativos de Vitrina (ej: retorno al feed, abrir autenticación)
+  // Escuchar mensajes nativos de Vitrina (retorno al feed, autenticación y puente universal de compartir/copiar)
   useEffect(() => {
-    const handleMessage = (event) => {
-      if (event.data && event.data.type === 'SPOTPLAY_NAVIGATE') {
+    const copyFromParent = (txt) => {
+      if (!txt) return;
+      if (navigator.clipboard && navigator.clipboard.writeText) {
+        navigator.clipboard.writeText(txt).catch(() => {});
+      } else {
+        try {
+          const inp = document.createElement('textarea');
+          inp.value = txt;
+          document.body.appendChild(inp);
+          inp.select();
+          document.execCommand('copy');
+          document.body.removeChild(inp);
+        } catch {}
+      }
+    };
+
+    const handleMessage = async (event) => {
+      if (!event.data || !event.data.type) return;
+
+      if (event.data.type === 'SPOTPLAY_NAVIGATE') {
         if (event.data.tab === 'feed' && onBack) {
           onBack();
         }
       }
-      if (event.data && event.data.type === 'SPOTPLAY_NAVIGATE_AUTH') {
+
+      if (event.data.type === 'SPOTPLAY_NAVIGATE_AUTH') {
         if (onOpenAuth) {
           onOpenAuth(event.data.mode || 'register');
         }
+      }
+
+      if (event.data.type === 'SPOTPLAY_COPY') {
+        copyFromParent(event.data.text || '');
+      }
+
+      if (event.data.type === 'SPOTPLAY_SHARE') {
+        const { title = 'Spot Vitrina', text = '', url = '', mode = 'auto' } = event.data;
+        const fullText = text || url;
+
+        if (mode === 'whatsapp') {
+          const waUrl = `https://api.whatsapp.com/send?text=${encodeURIComponent(fullText)}`;
+          const win = window.open(waUrl, '_blank', 'noopener,noreferrer');
+          if (!win) window.location.href = waUrl;
+          return;
+        }
+
+        if (mode === 'telegram') {
+          const tgUrl = `https://t.me/share/url?url=${encodeURIComponent(url)}&text=${encodeURIComponent(text)}`;
+          window.open(tgUrl, '_blank', 'noopener,noreferrer');
+          return;
+        }
+
+        if (mode === 'facebook') {
+          const fbUrl = `https://www.facebook.com/sharer/sharer.php?u=${encodeURIComponent(url)}`;
+          window.open(fbUrl, '_blank', 'noopener,noreferrer');
+          return;
+        }
+
+        if (navigator.share) {
+          try {
+            await navigator.share({ title, text, url });
+            return;
+          } catch (err) {
+            if (err && err.name === 'AbortError') return;
+          }
+        }
+
+        // Respaldo garantizado en PC / navegadores sin Web Share API
+        copyFromParent(url || fullText);
+        const waFallback = `https://api.whatsapp.com/send?text=${encodeURIComponent(fullText)}`;
+        window.open(waFallback, '_blank', 'noopener,noreferrer');
       }
     };
     window.addEventListener('message', handleMessage);
@@ -56,6 +117,7 @@ export default function VitrinaView({
           creatorWhatsapp: target.creatorWhatsapp || '',
           creatorName: target.creatorName || '',
           productName: target.productName || '',
+          spotId: target.spotId || '',
           fromVideo: Boolean(target.fromVideo),
         },
         '*'
@@ -109,7 +171,7 @@ export default function VitrinaView({
   const baseUrl = isLocal ? 'http://127.0.0.1:4000/' : tunnelVitrinaUrl;
 
   const params = new URLSearchParams();
-  params.set('v', '30.0');
+  params.set('v', '30.1');
   params.set('embedded', '1');
   if (typeof window !== 'undefined') {
     const origin = isNative ? 'https://spotplay-lime.vercel.app' : window.location.origin;
@@ -233,7 +295,7 @@ export default function VitrinaView({
           className="w-full h-full border-0"
           onLoad={handleIframeLoad}
           loading="eager"
-          allow="camera; microphone; geolocation; clipboard-write"
+          allow="camera; microphone; geolocation; clipboard-write; web-share"
         />
       </div>
     </div>

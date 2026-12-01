@@ -161,11 +161,27 @@ export default function CreatorProfileView({
         <span className="text-sm font-bold truncate max-w-[200px]">@{creator.username}</span>
         <div className="flex items-center gap-1.5">
           <button
-            onClick={() => {
-              if (navigator.clipboard) navigator.clipboard.writeText(window.location.href);
-              alert('¡Enlace de perfil copiado!');
+            onClick={async () => {
+              const appOrigin = window.location.origin || 'https://spotplay-lime.vercel.app';
+              const shareText = `🎬 Mira los videos de @${creator.username} en Spot Play:\n${appOrigin}`;
+              if (navigator.share) {
+                try {
+                  await navigator.share({
+                    title: `@${creator.username} en Spot Play`,
+                    text: shareText,
+                    url: appOrigin,
+                  });
+                  return;
+                } catch (err) {
+                  if (err && err.name === 'AbortError') return;
+                }
+              }
+              if (navigator.clipboard && navigator.clipboard.writeText) {
+                navigator.clipboard.writeText(appOrigin).catch(() => {});
+              }
+              window.open(`https://api.whatsapp.com/send?text=${encodeURIComponent(shareText)}`, '_blank', 'noopener,noreferrer');
             }}
-            className="p-1 text-white hover:text-zinc-300 cursor-pointer"
+            className="p-1 text-white hover:text-[#ffb800] transition-colors cursor-pointer"
             title="Compartir perfil"
           >
             <Share2 size={20} />

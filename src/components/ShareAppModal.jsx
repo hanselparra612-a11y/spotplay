@@ -42,21 +42,30 @@ export default function ShareAppModal({ isOpen, onClose }) {
     }
   };
 
-  const handleCopyLink = () => {
-    if (navigator.clipboard) {
-      navigator.clipboard.writeText(appUrl).then(() => {
-        setCopied(true);
-        setTimeout(() => setCopied(false), 2500);
-      });
-    } else {
-      const input = document.createElement('input');
-      input.value = appUrl;
-      document.body.appendChild(input);
-      input.select();
+  const fallbackCopyAppUrl = () => {
+    const input = document.createElement('input');
+    input.value = appUrl;
+    document.body.appendChild(input);
+    input.select();
+    try {
       document.execCommand('copy');
-      document.body.removeChild(input);
-      setCopied(true);
-      setTimeout(() => setCopied(false), 2500);
+    } catch {}
+    document.body.removeChild(input);
+    setCopied(true);
+    setTimeout(() => setCopied(false), 2500);
+  };
+
+  const handleCopyLink = () => {
+    if (navigator.clipboard && navigator.clipboard.writeText) {
+      navigator.clipboard
+        .writeText(appUrl)
+        .then(() => {
+          setCopied(true);
+          setTimeout(() => setCopied(false), 2500);
+        })
+        .catch(() => fallbackCopyAppUrl());
+    } else {
+      fallbackCopyAppUrl();
     }
   };
 

@@ -150,6 +150,7 @@ export default function ProfileView({
   onOpenCreatorProfile,
   onEditVideo,
   onOpenInbox,
+  onOpenShareApp,
   onOpenVitrina,
 }) {
   const [activeTab, setActiveTab] = useState(initialTab);
@@ -276,13 +277,24 @@ export default function ProfileView({
         <div className="flex items-center gap-1.5 h-8">
           <button
             onClick={() => {
-              if (navigator.clipboard) {
-                navigator.clipboard.writeText(window.location.href);
+              if (onOpenShareApp) {
+                onOpenShareApp();
+                return;
               }
-              alert('¡Enlace de tu perfil copiado!');
+              const profileUrl = window.location.origin || 'https://spotplay-lime.vercel.app';
+              if (navigator.share) {
+                navigator.share({
+                  title: `@${currentUser.username} en Spot Play`,
+                  text: `🎬 Sígueme como @${currentUser.username} en Spot Play`,
+                  url: profileUrl,
+                }).catch(() => {});
+              } else if (navigator.clipboard) {
+                navigator.clipboard.writeText(profileUrl).catch(() => {});
+                alert('¡Enlace copiado al portapapeles!');
+              }
             }}
-            className="w-8 h-8 flex items-center justify-center text-zinc-300 hover:text-white hover:bg-white/10 rounded-full transition-colors cursor-pointer"
-            title="Compartir perfil"
+            className="w-8 h-8 flex items-center justify-center text-zinc-300 hover:text-[#ffb800] hover:bg-white/10 rounded-full transition-colors cursor-pointer"
+            title="Compartir perfil y app"
           >
             <Share2 size={19} />
           </button>

@@ -157,25 +157,33 @@ export default function ShareModal({
     }
   };
 
-  // 5. Motor de Copiar Enlace Directo
-  const handleCopyLink = () => {
-    if (navigator.clipboard) {
-      navigator.clipboard.writeText(shareUrl).then(() => {
-        setCopied(true);
-        triggerShareCount();
-        setTimeout(() => setCopied(false), 2000);
-      });
-    } else {
-      // Fallback
-      const input = document.createElement('input');
-      input.value = shareUrl;
-      document.body.appendChild(input);
-      input.select();
+  // 5. Motor de Copiar Enlace Directo (con respaldo universal)
+  const fallbackCopyText = (txt) => {
+    const input = document.createElement('input');
+    input.value = txt;
+    document.body.appendChild(input);
+    input.select();
+    try {
       document.execCommand('copy');
-      document.body.removeChild(input);
-      setCopied(true);
-      triggerShareCount();
-      setTimeout(() => setCopied(false), 2000);
+    } catch {}
+    document.body.removeChild(input);
+    setCopied(true);
+    triggerShareCount();
+    setTimeout(() => setCopied(false), 2000);
+  };
+
+  const handleCopyLink = () => {
+    if (navigator.clipboard && navigator.clipboard.writeText) {
+      navigator.clipboard
+        .writeText(shareUrl)
+        .then(() => {
+          setCopied(true);
+          triggerShareCount();
+          setTimeout(() => setCopied(false), 2000);
+        })
+        .catch(() => fallbackCopyText(shareUrl));
+    } else {
+      fallbackCopyText(shareUrl);
     }
   };
 

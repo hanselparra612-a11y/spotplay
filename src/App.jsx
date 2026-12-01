@@ -931,7 +931,42 @@ export default function App() {
     return withAds;
   }, [videos, feedSequence, feedFilter, blockedUsers]);
 
-  // 🎬 Detección y salto directo a video compartido por enlace (#video-[id] o ?v=[id])
+  // 🎬 Detección y salto directo a video compartido (#video-[id] o ?v=[id]) o tienda compartida (?store=[id] / #vitrina)
+  useEffect(() => {
+    const params = new URLSearchParams(window.location.search);
+    const sharedStore = params.get('store');
+    const sharedVitrinaSpot = params.get('vitrina_spot');
+    const currentHash = window.location.hash || '';
+
+    if (sharedStore) {
+      setVitrinaOpenStore(false);
+      setVitrinaStoreTarget({
+        storeId: decodeURIComponent(sharedStore),
+        fromVideo: false,
+        requestedAt: Date.now(),
+      });
+      setCurrentTab('vitrina');
+      return;
+    }
+
+    if (sharedVitrinaSpot) {
+      setVitrinaOpenStore(false);
+      setVitrinaStoreTarget({
+        spotId: decodeURIComponent(sharedVitrinaSpot),
+        fromVideo: false,
+        requestedAt: Date.now(),
+      });
+      setCurrentTab('vitrina');
+      return;
+    }
+
+    if (currentHash === '#vitrina') {
+      setVitrinaOpenStore(false);
+      setCurrentTab('vitrina');
+      return;
+    }
+  }, []);
+
   useEffect(() => {
     const handleCheckSharedVideo = () => {
       const hash = window.location.hash || '';
@@ -2146,6 +2181,7 @@ export default function App() {
             onOpenCreatorProfile={handleOpenCreatorOrMyProfile}
             onEditVideo={handleOpenEditVideo}
             onOpenInbox={() => setCurrentTab('inbox')}
+            onOpenShareApp={() => setIsShareAppModalOpen(true)}
             onOpenVitrina={() => {
               if (currentUser && currentUser.id !== 'guest') {
                 setVitrinaOpenStore(true);
