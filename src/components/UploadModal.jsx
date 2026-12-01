@@ -541,7 +541,7 @@ export default function UploadModal({
                 className="w-full py-3 px-4 rounded-2xl bg-white/5 hover:bg-white/10 text-zinc-300 hover:text-white font-semibold text-xs flex items-center justify-center gap-2 transition-all cursor-pointer"
               >
                 <ArrowLeft size={15} />
-                <span>Ir al Feed para verlo en vivo</span>
+                <span>Ir al Feed para verlo ahora</span>
               </button>
             </div>
           </div>
@@ -566,7 +566,7 @@ export default function UploadModal({
                   <Camera size={17} />
                 </div>
                 <div className="text-left">
-                  <span className="font-extrabold text-white text-xs block">Grabar con Cámara en Vivo</span>
+                  <span className="font-extrabold text-white text-xs block">Grabar con Cámara HD</span>
                   <span className="text-[10px] text-zinc-400 font-normal">Abre el visor Full HD para grabar ahora</span>
                 </div>
               </div>

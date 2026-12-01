@@ -335,7 +335,7 @@ export default function DirectMessagesDrawer({
                 {isBroadcastMode ? '📢 Modo Difusión Masiva Activo' : 'Canal Oficial & Soporte'}
               </p>
               <p className="text-[10px] text-zinc-400 leading-tight mt-0.5">
-                {isBroadcastMode ? 'Tu mensaje se enviará a TODA la comunidad en vivo' : 'Toca el botón para hablar a todos'}
+                {isBroadcastMode ? 'Tu mensaje se enviará a TODA la comunidad al instante' : 'Toca el botón para hablar a todos'}
               </p>
             </div>
           </div>

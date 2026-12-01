@@ -10,7 +10,7 @@ export default function ShareAppModal({ isOpen, onClose }) {
   if (!isOpen) return null;
 
   const appUrl = typeof window !== 'undefined' ? window.location.origin : 'https://spotplay-lime.vercel.app';
-  const shareTitle = '🎬 Únete a Spot Play - Videos, Streaming y Vitrina Comercial';
+  const shareTitle = '🎬 Únete a Spot Play - Videos Cortos, Talento y Vitrina Comercial';
   const shareMessage = `🔥 ¡Te invito a Spot Play! Mira videos virales, apoya creadores locales y compra directo en tiendas por WhatsApp sin intermediarios ni comisiones 👇\n${appUrl}`;
 
   const handleShareWhatsApp = () => {
@@ -109,7 +109,7 @@ export default function ShareAppModal({ isOpen, onClose }) {
               Spot <span className="text-[#ffb800]">Play</span>
               <span className="text-[9px] bg-amber-400/20 text-amber-300 font-bold px-1.5 py-0.5 rounded-full border border-amber-400/30">Oficial</span>
             </p>
-            <p className="text-[11px] text-zinc-400 truncate mt-0.5">Videos, Streaming y Vitrina Comercial</p>
+            <p className="text-[11px] text-zinc-400 truncate mt-0.5">Videos Cortos, Talento y Vitrina Comercial</p>
             <p className="text-[10px] text-amber-400/90 font-mono truncate">{appUrl}</p>
           </div>
         </div>
