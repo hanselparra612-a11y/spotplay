@@ -174,17 +174,44 @@ export function subscribeActiveLiveStreams(onUpdate, onError) {
       where('status', '==', 'active')
     );
 
+    // 👻 Anti-LIVE fantasma: un live solo se muestra si su emisor sigue enviando latidos.
+    // Se mide con el reloj LOCAL de recepción (inmune a diferencias de hora entre celulares).
+    const STALE_MS = 60000; // sin latido en 60s => el live ya no existe
+    const GROSS_STALE_MS = 5 * 60000; // al cargar: si el último latido tiene >5 min, es fantasma
+    let latestDocs = [];
+    const lastChange = new Map(); // id -> { stamp, seenAt }
+
+    const emit = () => {
+      const now = Date.now();
+      const lives = latestDocs.filter((live) => {
+        const info = lastChange.get(live.id);
+        if (!info) return false;
+        return now - info.seenAt < STALE_MS;
+      });
+      onUpdate(lives);
+    };
+
     const unsubscribe = onSnapshot(
       q,
       (snapshot) => {
-        const lives = [];
+        const now = Date.now();
+        const docs = [];
         snapshot.forEach((docSnap) => {
-          lives.push({
-            id: docSnap.id,
-            ...docSnap.data(),
-          });
+          const data = docSnap.data();
+          const live = { id: docSnap.id, ...data };
+          const stampMs = data.updatedAt?.toMillis ? data.updatedAt.toMillis() : null;
+          const prev = lastChange.get(live.id);
+          if (!prev) {
+            // Primera vez que lo vemos: descartar si el último latido es muy viejo
+            const isGrosslyStale = stampMs !== null && now - stampMs > GROSS_STALE_MS;
+            lastChange.set(live.id, { stamp: stampMs, seenAt: isGrosslyStale ? 0 : now });
+          } else if (stampMs !== prev.stamp) {
+            lastChange.set(live.id, { stamp: stampMs, seenAt: now });
+          }
+          docs.push(live);
         });
-        onUpdate(lives);
+        latestDocs = docs;
+        emit();
       },
       (error) => {
         console.warn('Error escuchando LIVEs activos:', error);
@@ -193,7 +220,13 @@ export function subscribeActiveLiveStreams(onUpdate, onError) {
       }
     );
 
-    return unsubscribe;
+    // Re-evaluar periódicamente para retirar lives cuyo emisor dejó de latir
+    const staleTimer = setInterval(emit, 10000);
+
+    return () => {
+      clearInterval(staleTimer);
+      unsubscribe();
+    };
   } catch (error) {
     console.warn('Error configurando listener de LIVEs:', error);
     onUpdate([]);

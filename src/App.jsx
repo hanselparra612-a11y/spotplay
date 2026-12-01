@@ -33,7 +33,7 @@ const VitrinaView = lazy(() => import('./components/VitrinaView'));
 const LiveStreamModal = lazy(() => import('./components/LiveStreamModal'));
 const LiveViewerModal = lazy(() => import('./components/LiveViewerModal'));
 const AdminMasterDashboard = lazy(() => import('./components/AdminMasterDashboard'));
-import { subscribeActiveLiveStreams } from './firebase/liveStreamService';
+import { subscribeActiveLiveStreams, endLiveStream } from './firebase/liveStreamService';
 import { SEED_CREATORS_MAP, CURRENT_USER } from './data/mockVideos';
 import { getApiUrl } from './utils/apiUrl';
 import {
@@ -850,6 +850,10 @@ export default function App() {
 
   // 📡 Escuchar en tiempo real transmisiones en vivo (LIVE) activas en toda la app
   useEffect(() => {
+    // 🧹 Al abrir la app el usuario NO está transmitiendo: borrar cualquier LIVE suyo que quedó colgado
+    const myHostId = currentUser?.id || 'user-1794726360816';
+    endLiveStream(myHostId).catch(() => {});
+
     const unsubLive = subscribeActiveLiveStreams((lives) => {
       setActiveLiveStreams(lives || []);
     });

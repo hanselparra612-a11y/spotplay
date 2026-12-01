@@ -396,19 +396,21 @@ export default function LiveStreamModal({
       }
     });
 
-    // 💓 Latido de vida continuo cada 15 segundos para confirmar que el stream sigue emitiendo
+    // 💓 Latido de vida continuo cada 10 segundos para confirmar que el stream sigue emitiendo
     const heartbeatInterval = setInterval(() => {
       keepLiveHeartbeat(hostId);
-    }, 15000);
+    }, 10000);
 
-    // 🛡️ Limpieza si el streamer cierra explícitamente la pestaña
+    // 🛡️ Limpieza si el streamer cierra la pestaña o el celular mata la app (pagehide es el fiable en móviles)
     const handleBrowserLeave = () => {
       endLiveStream(hostId);
     };
     window.addEventListener('beforeunload', handleBrowserLeave);
+    window.addEventListener('pagehide', handleBrowserLeave);
 
     return () => {
       window.removeEventListener('beforeunload', handleBrowserLeave);
+      window.removeEventListener('pagehide', handleBrowserLeave);
       clearTimeout(timer1);
       clearTimeout(timer2);
       clearInterval(frameInterval);
