@@ -193,6 +193,7 @@ export default function App() {
   const [currentTab, setCurrentTab] = useState('feed'); // 'feed' | 'explore' | 'inbox' | 'profile'
   const [vitrinaOpenStore, setVitrinaOpenStore] = useState(false);
   const [vitrinaOpenSavedSeq, setVitrinaOpenSavedSeq] = useState(0);
+  const [vitrinaOpenAdminSeq, setVitrinaOpenAdminSeq] = useState(0);
   const [vitrinaStoreTarget, setVitrinaStoreTarget] = useState(null);
   const [feedFilter, setFeedFilter] = useState('foryou'); // 'foryou' | 'following'
   const [activeVideoIndex, setActiveVideoIndex] = useState(0);
@@ -2207,7 +2208,12 @@ export default function App() {
               currentUser={currentUser}
               onBack={() => {
                 setVitrinaStoreTarget(null);
+                setVitrinaOpenAdminSeq(0);
                 setCurrentTab('feed');
+              }}
+              onReturnToAdmin={() => {
+                setVitrinaOpenAdminSeq(0);
+                setIsAdminOpen(true);
               }}
               onOpenAuth={(mode) => {
                 setAuthInitialRegister(mode !== 'login');
@@ -2215,6 +2221,7 @@ export default function App() {
               }}
               openStore={vitrinaOpenStore}
               openSavedSeq={vitrinaOpenSavedSeq}
+              openAdminSeq={vitrinaOpenAdminSeq}
               storeTarget={vitrinaStoreTarget}
               isVisible={currentTab === 'vitrina'}
             />
@@ -2470,6 +2477,13 @@ export default function App() {
               onBroadcastNotification={handleBroadcastNotification}
               onLock={handleLockMasterAdmin}
               onChangePin={() => setIsMasterPinModalOpen(true)}
+              onOpenVitrinaAdmin={() => {
+                setIsAdminOpen(false);
+                setVitrinaOpenStore(false);
+                setVitrinaStoreTarget(null);
+                setVitrinaOpenAdminSeq((prev) => prev + 1);
+                setCurrentTab('vitrina');
+              }}
             />
           </Suspense>
         )}

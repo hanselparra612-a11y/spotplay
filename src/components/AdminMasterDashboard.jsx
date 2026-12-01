@@ -20,6 +20,8 @@ import {
   Radio,
   Play,
   Flag,
+  ShoppingBag,
+  ChevronRight,
 } from 'lucide-react';
 import {
   loadPersistedReports,
@@ -50,6 +52,7 @@ export default function AdminMasterDashboard({
   onBroadcastNotification,
   onLock,
   onChangePin,
+  onOpenVitrinaAdmin,
   initialTab = 'overview',
 }) {
   const [activeTab, setActiveTab] = useState(initialTab);
@@ -170,13 +173,26 @@ export default function AdminMasterDashboard({
                 <p className="text-[10px] text-amber-400 font-semibold">Administración Oficial · Fase 1</p>
               </div>
             </div>
-            <button
-              onClick={onClose}
-              className="w-8 h-8 rounded-full bg-white/10 hover:bg-white/20 flex items-center justify-center text-zinc-300 hover:text-white cursor-pointer"
-              title="Cerrar panel"
-            >
-              <X size={16} />
-            </button>
+            <div className="flex items-center gap-2 shrink-0">
+              {onOpenVitrinaAdmin && (
+                <button
+                  type="button"
+                  onClick={onOpenVitrinaAdmin}
+                  className="px-2.5 py-1.5 rounded-xl bg-gradient-to-r from-amber-500/20 to-yellow-500/20 hover:from-amber-500/35 hover:to-yellow-500/35 border border-[#ffb800]/55 text-[#ffb800] text-[11px] font-extrabold flex items-center gap-1.5 transition-all cursor-pointer active:scale-95 shadow-[0_0_12px_rgba(255,184,0,0.2)]"
+                  title="Entrar al Panel Maestro de Spot Vitrina"
+                >
+                  <ShoppingBag size={13} />
+                  <span>Admin Vitrina</span>
+                </button>
+              )}
+              <button
+                onClick={onClose}
+                className="w-8 h-8 rounded-full bg-white/10 hover:bg-white/20 flex items-center justify-center text-zinc-300 hover:text-white cursor-pointer"
+                title="Cerrar panel"
+              >
+                <X size={16} />
+              </button>
+            </div>
           </div>
 
           {/* Navigation Pills */}
@@ -231,6 +247,29 @@ export default function AdminMasterDashboard({
                   <p className="text-lg font-black text-[#FE2C55] mt-1">{formatNumber(totalLikes)}</p>
                 </div>
               </div>
+
+              {onOpenVitrinaAdmin && (
+                <button
+                  type="button"
+                  onClick={onOpenVitrinaAdmin}
+                  className="w-full p-3.5 rounded-2xl bg-gradient-to-r from-[#ffb800]/20 via-amber-500/12 to-[#141824] hover:from-[#ffb800]/30 hover:via-amber-500/20 border border-[#ffb800]/45 flex items-center justify-between gap-3 transition-all active:scale-[0.99] cursor-pointer shadow-[0_6px_20px_rgba(255,184,0,0.12)]"
+                >
+                  <div className="flex items-center gap-3 min-w-0 text-left">
+                    <div className="w-10 h-10 rounded-xl bg-gradient-to-tr from-amber-400 to-[#ffa000] text-black flex items-center justify-center shadow-md shrink-0">
+                      <ShoppingBag size={18} className="stroke-[2.5]" />
+                    </div>
+                    <div className="min-w-0">
+                      <p className="text-xs font-black text-white truncate">
+                        🛡️ Panel Maestro de Spot Vitrina
+                      </p>
+                      <p className="text-[10.5px] text-amber-300/90 truncate mt-0.5">
+                        Tiendas, spots comerciales, moderación y AdMob de Vitrina
+                      </p>
+                    </div>
+                  </div>
+                  <ChevronRight size={18} className="text-[#ffb800] shrink-0" />
+                </button>
+              )}
 
               <div className="p-3.5 rounded-2xl bg-gradient-to-r from-emerald-950/50 to-[#141824] border border-emerald-500/30 space-y-1.5">
                 <div className="flex items-center justify-between">

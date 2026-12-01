@@ -5,9 +5,11 @@ import { ArrowLeft, Store } from 'lucide-react';
 export default function VitrinaView({
   currentUser,
   onBack,
+  onReturnToAdmin,
   onOpenAuth,
   openStore = false,
   openSavedSeq = 0,
+  openAdminSeq = 0,
   storeTarget = null,
   isVisible = true,
 }) {
@@ -142,6 +144,20 @@ export default function VitrinaView({
     }
   }, [openStore, currentUser]);
 
+  // Si venimos desde el Panel Maestro de Spot Play hacia el Panel Maestro de Vitrina
+  useEffect(() => {
+    if (openAdminSeq > 0 && isVisible && iframeRef.current && iframeRef.current.contentWindow) {
+      const sendOpenAdmin = () => {
+        try {
+          iframeRef.current?.contentWindow?.postMessage({ type: 'SPOTPLAY_OPEN_ADMIN' }, '*');
+        } catch (err) {}
+      };
+      sendOpenAdmin();
+      const retryTimer = setTimeout(sendOpenAdmin, 350);
+      return () => clearTimeout(retryTimer);
+    }
+  }, [openAdminSeq, isVisible]);
+
   // Si venimos desde Favoritos del Perfil para ver Mis Spots Guardados en Vitrina
   useEffect(() => {
     if (openSavedSeq > 0 && isVisible && iframeRef.current && iframeRef.current.contentWindow) {
@@ -186,7 +202,7 @@ export default function VitrinaView({
   const baseUrl = isLocal ? 'http://127.0.0.1:4000/' : tunnelVitrinaUrl;
 
   const params = new URLSearchParams();
-  params.set('v', '30.3');
+  params.set('v', '30.4');
   params.set('embedded', '1');
   if (typeof window !== 'undefined') {
     const origin = isNative ? 'https://spotplay-lime.vercel.app' : window.location.origin;
@@ -247,10 +263,16 @@ export default function VitrinaView({
         dispatchStoreTarget(storeTarget);
         setTimeout(() => dispatchStoreTarget(storeTarget), 500);
       }
+      if (openAdminSeq > 0) {
+        try {
+          iframeRef.current.contentWindow.postMessage({ type: 'SPOTPLAY_OPEN_ADMIN' }, '*');
+        } catch (err) {}
+      }
     }
   };
 
   const cameFromVideo = Boolean(storeTarget?.fromVideo);
+  const cameFromAdmin = Boolean(openAdminSeq > 0 && onReturnToAdmin);
 
   return (
     <div
@@ -287,6 +309,16 @@ export default function VitrinaView({
               {storeTarget?.creatorName ? `Tienda de ${storeTarget.creatorName}` : 'Tienda en Vitrina'}
             </span>
           </div>
+        )}
+
+        {!cameFromVideo && cameFromAdmin && (
+          <button
+            type="button"
+            onClick={onReturnToAdmin}
+            className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full text-[11px] font-extrabold bg-amber-400/20 hover:bg-amber-400/30 text-amber-300 border border-amber-400/45 transition-all active:scale-95 cursor-pointer shrink-0"
+          >
+            <span>🛡️ Panel Spot Play</span>
+          </button>
         )}
       </div>
 
