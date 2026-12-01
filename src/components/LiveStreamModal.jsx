@@ -290,7 +290,15 @@ export default function LiveStreamModal({
       }
       for (const v of viewerList) {
         const viewerId = v.id;
-        if (!viewerId || peerConnectionsRef.current[viewerId]) continue;
+        if (!viewerId) continue;
+        const existingPc = peerConnectionsRef.current[viewerId];
+        if (existingPc) {
+          if (existingPc.connectionState === 'connected') continue;
+          try {
+            existingPc.close();
+          } catch (e) {}
+          delete peerConnectionsRef.current[viewerId];
+        }
 
         try {
           const pc = new RTCPeerConnection({
@@ -363,9 +371,25 @@ export default function LiveStreamModal({
           });
           await pc.setLocalDescription(offer);
 
+          // Esperar brevemente a que STUN recolecte candidatos para incluirlos directamente en el SDP
+          await new Promise((resolve) => {
+            if (pc.iceGatheringState === 'complete') {
+              resolve();
+            } else {
+              const checkState = () => {
+                if (pc.iceGatheringState === 'complete') {
+                  pc.removeEventListener('icegatheringstatechange', checkState);
+                  resolve();
+                }
+              };
+              pc.addEventListener('icegatheringstatechange', checkState);
+              setTimeout(resolve, 800);
+            }
+          });
+
           await sendHostOffer(hostId, viewerId, {
             type: 'offer',
-            sdp: offer.sdp,
+            sdp: pc.localDescription?.sdp || offer.sdp,
           });
 
           pc.onconnectionstatechange = () => {

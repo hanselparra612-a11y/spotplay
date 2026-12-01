@@ -428,10 +428,14 @@ export async function addHostCandidate(hostId, viewerId, candidate) {
 
   const cleanCand = {
     candidate: candidate.candidate,
-    sdpMid: candidate.sdpMid !== undefined && candidate.sdpMid !== null ? String(candidate.sdpMid) : '',
-    sdpMLineIndex: typeof candidate.sdpMLineIndex === 'number' ? candidate.sdpMLineIndex : 0,
     createdAt: Date.now(),
   };
+  if (candidate.sdpMid !== undefined && candidate.sdpMid !== null) {
+    cleanCand.sdpMid = String(candidate.sdpMid);
+  }
+  if (typeof candidate.sdpMLineIndex === 'number') {
+    cleanCand.sdpMLineIndex = candidate.sdpMLineIndex;
+  }
 
   try {
     const colRef = collection(db, LIVE_COLLECTION, String(hostId), 'viewers', String(viewerId), 'hostCandidates');
@@ -449,10 +453,14 @@ export async function addViewerCandidate(hostId, viewerId, candidate) {
 
   const cleanCand = {
     candidate: candidate.candidate,
-    sdpMid: candidate.sdpMid !== undefined && candidate.sdpMid !== null ? String(candidate.sdpMid) : '',
-    sdpMLineIndex: typeof candidate.sdpMLineIndex === 'number' ? candidate.sdpMLineIndex : 0,
     createdAt: Date.now(),
   };
+  if (candidate.sdpMid !== undefined && candidate.sdpMid !== null) {
+    cleanCand.sdpMid = String(candidate.sdpMid);
+  }
+  if (typeof candidate.sdpMLineIndex === 'number') {
+    cleanCand.sdpMLineIndex = candidate.sdpMLineIndex;
+  }
 
   try {
     const colRef = collection(db, LIVE_COLLECTION, String(hostId), 'viewers', String(viewerId), 'viewerCandidates');

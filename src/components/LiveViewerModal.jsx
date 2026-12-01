@@ -39,19 +39,10 @@ export default function LiveViewerModal({
   const [liveDocData, setLiveDocData] = useState(null);
   const [isWebRtcConnected, setIsWebRtcConnected] = useState(false);
   const [viewerSessionId] = useState(() => {
-    try {
-      let sid = sessionStorage.getItem('spotplay_live_viewer_sid');
-      if (!sid) {
-        const userPrefix = (currentUser?.id && currentUser.id !== 'guest')
-          ? currentUser.id
-          : (currentUser?.username && currentUser.username !== 'invitado' ? currentUser.username : 'user');
-        sid = `${userPrefix}_${Date.now().toString(36)}_${Math.random().toString(36).substring(2, 6)}`;
-        sessionStorage.setItem('spotplay_live_viewer_sid', sid);
-      }
-      return sid;
-    } catch (e) {
-      return `user_${Date.now().toString(36)}_${Math.random().toString(36).substring(2, 6)}`;
-    }
+    const userPrefix = (currentUser?.id && currentUser.id !== 'guest')
+      ? currentUser.id
+      : (currentUser?.username && currentUser.username !== 'invitado' ? currentUser.username : 'user');
+    return `${userPrefix}_${Date.now().toString(36)}_${Math.random().toString(36).substring(2, 7)}`;
   });
 
   const remoteVideoRef = useRef(null);
@@ -328,9 +319,25 @@ export default function LiveViewerModal({
               const answer = await pc.createAnswer();
               await pc.setLocalDescription(answer);
 
+              // Esperar brevemente a que STUN recolecte candidatos para incluirlos directamente en el answer SDP
+              await new Promise((resolve) => {
+                if (pc.iceGatheringState === 'complete') {
+                  resolve();
+                } else {
+                  const checkState = () => {
+                    if (pc.iceGatheringState === 'complete') {
+                      pc.removeEventListener('icegatheringstatechange', checkState);
+                      resolve();
+                    }
+                  };
+                  pc.addEventListener('icegatheringstatechange', checkState);
+                  setTimeout(resolve, 800);
+                }
+              });
+
               await sendViewerAnswer(hostId, viewerSessionId, {
                 type: 'answer',
-                sdp: answer.sdp,
+                sdp: pc.localDescription?.sdp || answer.sdp,
               });
 
               // Aplicar candidatos que hayan llegado antes de la oferta
