@@ -16,6 +16,34 @@ function encodeRfc3986(str) {
   return encodeURIComponent(str).replace(/[!'()*]/g, (c) => `%${c.charCodeAt(0).toString(16).toUpperCase()}`);
 }
 
+// Escudo Anti-Bots en memoria del nodo Serverless: frena ráfagas automatizadas por IP
+const ipBuckets = new Map();
+const IP_WINDOW_MS = 10 * 60 * 1000; // 10 minutos
+const IP_MAX_PRESIGNS = 16; // Máx 8 videos (video + miniatura) cada 10 min por IP
+
+function checkIpRateLimit(req) {
+  const forwarded = req.headers?.['x-forwarded-for'];
+  const ip = (Array.isArray(forwarded) ? forwarded[0] : String(forwarded || '')).split(',')[0].trim() || 'unknown';
+  const now = Date.now();
+
+  if (ipBuckets.size > 500) {
+    for (const [k, v] of ipBuckets.entries()) {
+      if (now - v.start > IP_WINDOW_MS) ipBuckets.delete(k);
+    }
+  }
+
+  const record = ipBuckets.get(ip);
+  if (!record || now - record.start > IP_WINDOW_MS) {
+    ipBuckets.set(ip, { start: now, count: 1 });
+    return true;
+  }
+  if (record.count >= IP_MAX_PRESIGNS) {
+    return false;
+  }
+  record.count += 1;
+  return true;
+}
+
 /**
  * Genera una URL prefirmada S3 (AWS Signature V4) para subir archivos directo del celular a Cloudflare R2
  * sin pasar el peso del video por Vercel y con $0 de costo de banda ancha.
@@ -50,6 +78,20 @@ export default async function handler(req, res) {
 
   try {
     const body = typeof req.body === 'string' ? JSON.parse(req.body || '{}') : (req.body || {});
+
+    // 🛡️ Trampa invisible Honeypot contra bots automáticos
+    if (body.website_hp && String(body.website_hp).trim() !== '') {
+      return res.status(403).json({ configured: false, error: 'Solicitud automatizada bloqueada' });
+    }
+
+    // 🛡️ Freno por IP contra ráfagas de scripts
+    if (!checkIpRateLimit(req)) {
+      return res.status(429).json({
+        configured: false,
+        error: 'Demasiadas solicitudes seguidas. Intenta nuevamente en unos minutos.',
+      });
+    }
+
     const folder = body.folder === 'thumbnails' ? 'thumbnails' : 'videos';
     const rawExt = String(body.ext || (folder === 'thumbnails' ? 'jpg' : 'mp4'))
       .toLowerCase()

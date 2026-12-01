@@ -6,6 +6,12 @@ import { isFirebaseConfigured } from '../firebase/config';
 import { formatCOP, normalizeWhatsAppNumber, normalizeTelegramUser } from '../utils/format';
 import { getApiUrl } from '../utils/apiUrl';
 import { extractVideoThumbnail } from '../utils/thumbnailUtils';
+import {
+  checkUploadPermission,
+  grantOneRewardedUploadSlot,
+  recordCompletedUpload,
+} from '../utils/uploadQuota';
+import { tryShowNativeRewardedAd, trackRewardedAdCompletion } from '../services/admobService';
 
 function blobToBase64(blob) {
   return new Promise((resolve) => {
@@ -85,6 +91,11 @@ export default function UploadModal({
   const customThumbnailInputRef = useRef(null);
   const [isUploadMuted, setIsUploadMuted] = useState(false);
   const [capturedThumbnail, setCapturedThumbnail] = useState(null);
+  const [honeypot, setHoneypot] = useState('');
+  const [rewardUnlockPrompt, setRewardUnlockPrompt] = useState(null); // { remainingUnlocks, nextUploadNumber }
+  const [isWatchingRewardAd, setIsWatchingRewardAd] = useState(false);
+  const [rewardAdSeconds, setRewardAdSeconds] = useState(15);
+  const [unlockedSlotBanner, setUnlockedSlotBanner] = useState(false);
   const keyboardHeight = useVirtualKeyboard();
 
   const handleResetForm = () => {
@@ -108,6 +119,11 @@ export default function UploadModal({
     setPublishedVideoInfo(null);
     setUploadProgress(0);
     setIsSubmitting(false);
+    setHoneypot('');
+    setRewardUnlockPrompt(null);
+    setIsWatchingRewardAd(false);
+    setRewardAdSeconds(15);
+    setUnlockedSlotBanner(false);
     if (fileInputRef.current) {
       fileInputRef.current.value = '';
     }
@@ -145,6 +161,46 @@ export default function UploadModal({
       setMusicTitle(initialSound.title);
     }
   }, [initialSound]);
+
+  // Temporizador real de 15s para Anuncio Bonificado Web (solo avanza con pestaña visible)
+  useEffect(() => {
+    if (!isWatchingRewardAd) return;
+    const interval = setInterval(() => {
+      if (typeof document !== 'undefined' && document.hidden) return;
+      setRewardAdSeconds((prev) => {
+        if (prev <= 1) {
+          clearInterval(interval);
+          return 0;
+        }
+        return prev - 1;
+      });
+    }, 1000);
+    return () => clearInterval(interval);
+  }, [isWatchingRewardAd]);
+
+  useEffect(() => {
+    if (isWatchingRewardAd && rewardAdSeconds === 0) {
+      (async () => {
+        trackRewardedAdCompletion();
+        await grantOneRewardedUploadSlot(currentUser);
+        setIsWatchingRewardAd(false);
+        setRewardUnlockPrompt(null);
+        setUnlockedSlotBanner(true);
+      })();
+    }
+  }, [isWatchingRewardAd, rewardAdSeconds, currentUser]);
+
+  const handleStartVoluntaryRewardAd = async () => {
+    const nativeRes = await tryShowNativeRewardedAd();
+    if (nativeRes && nativeRes.nativeCompleted) {
+      await grantOneRewardedUploadSlot(currentUser);
+      setRewardUnlockPrompt(null);
+      setUnlockedSlotBanner(true);
+      return;
+    }
+    setRewardAdSeconds(15);
+    setIsWatchingRewardAd(true);
+  };
 
   if (!isOpen) return null;
 
@@ -195,8 +251,28 @@ export default function UploadModal({
 
   const handleSubmit = async (e) => {
     e.preventDefault();
+
+    // 🛡️ Trampa invisible Honeypot contra bots
+    if (honeypot && honeypot.trim() !== '') {
+      return;
+    }
+
     if (!videoPreview) {
       alert('Por favor selecciona o graba un video para publicar');
+      return;
+    }
+
+    // 🛡️ Control silencioso: 3 subidas gratis al día + hasta 3 desbloqueos viendo anuncio (1 a 1)
+    const perm = await checkUploadPermission(currentUser);
+    if (!perm.allowed) {
+      if (perm.reason === 'requires_rewarded_ad') {
+        setRewardUnlockPrompt({
+          remainingUnlocks: perm.remainingUnlocks,
+          nextUploadNumber: perm.nextUploadNumber,
+        });
+        return;
+      }
+      alert(perm.message || 'No es posible publicar en este momento.');
       return;
     }
 
@@ -319,6 +395,8 @@ export default function UploadModal({
 
       await new Promise((r) => setTimeout(r, 150));
       setUploadProgress(100);
+      await recordCompletedUpload(currentUser);
+      setUnlockedSlotBanner(false);
       onUploadSuccess(uploadedVideo, targetBlob);
       setPublishedVideoInfo(uploadedVideo);
       setIsSuccessSubmitted(true);
@@ -873,6 +951,24 @@ export default function UploadModal({
             </div>
           )}
 
+          {/* Campo Honeypot invisible contra bots */}
+          <input
+            type="text"
+            name="website_url_hp"
+            tabIndex={-1}
+            autoComplete="off"
+            value={honeypot}
+            onChange={(e) => setHoneypot(e.target.value)}
+            className="opacity-0 pointer-events-none absolute -z-10 h-0 w-0"
+            aria-hidden="true"
+          />
+
+          {unlockedSlotBanner && (
+            <div className="p-2.5 rounded-xl bg-emerald-500/15 border border-emerald-400/40 text-emerald-300 text-[11px] font-bold text-center animate-in fade-in">
+              ✓ ¡+1 publicación extra desbloqueada por hoy! Toca abajo para publicar ahora.
+            </div>
+          )}
+
           {/* 🛡️ Declaración de Autoría y Normas UGC (Google Play Safe Harbor) */}
           <p className="text-[10px] text-zinc-400 text-center leading-snug px-1">
             Al publicar declaras que eres autor o tienes permiso sobre este video/audio y aceptas las{' '}
@@ -903,6 +999,83 @@ export default function UploadModal({
             )}
           </button>
         </form>
+        )}
+
+        {/* 🎬 Modal Voluntario Google AdMob Rewarded: Desbloquear +1 Publicación Extra del Día */}
+        {rewardUnlockPrompt && (
+          <div className="absolute inset-0 z-50 bg-black/92 backdrop-blur-xl flex items-center justify-center p-4 animate-in fade-in duration-200">
+            <div className="w-full max-w-xs rounded-3xl bg-[#131724] border border-amber-400/35 p-5 text-center space-y-4 shadow-[0_20px_50px_rgba(0,0,0,0.9)]">
+              {isWatchingRewardAd ? (
+                <>
+                  <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-amber-400/15 border border-amber-400/35 text-[10px] font-extrabold text-amber-300 uppercase tracking-wider">
+                    <Sparkles size={11} />
+                    <span>Anuncio Patrocinado • {rewardAdSeconds}s</span>
+                  </div>
+                  <div className="py-4 px-3 rounded-2xl bg-white/[0.04] border border-white/10 space-y-2">
+                    <Store size={32} className="mx-auto text-[#ffb800]" />
+                    <h4 className="text-sm font-black text-white">
+                      Spot Vitrina &amp; Comercios Locales
+                    </h4>
+                    <p className="text-[11px] text-zinc-400 leading-relaxed">
+                      Conecta tus videos promocionales con tu propia tienda gratuita y recibe clientes directos.
+                    </p>
+                  </div>
+                  <div className="w-full h-2 rounded-full bg-zinc-800 overflow-hidden">
+                    <div
+                      className="h-full bg-gradient-to-r from-[#ffb800] to-[#ff8800] transition-all duration-1000"
+                      style={{ width: `${((15 - rewardAdSeconds) / 15) * 100}%` }}
+                    />
+                  </div>
+                  <p className="text-[10px] text-zinc-400 font-semibold">
+                    Espera {rewardAdSeconds}s para desbloquear tu publicación adicional...
+                  </p>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setIsWatchingRewardAd(false);
+                    }}
+                    className="text-[11px] text-zinc-500 hover:text-zinc-300 underline cursor-pointer"
+                  >
+                    Cancelar anuncio
+                  </button>
+                </>
+              ) : (
+                <>
+                  <div className="w-12 h-12 mx-auto rounded-2xl bg-amber-400/20 border border-amber-400/40 flex items-center justify-center text-[#ffb800]">
+                    <Play size={22} className="fill-[#ffb800]" />
+                  </div>
+                  <div className="space-y-1.5">
+                    <h4 className="text-sm font-black text-white">
+                      Desbloquea +1 Publicación Hoy
+                    </h4>
+                    <p className="text-xs text-zinc-300 leading-relaxed">
+                      Ya usaste tus publicaciones libres de hoy. ¿Deseas ver 1 anuncio corto para desbloquear tu publicación #{rewardUnlockPrompt.nextUploadNumber} de hoy?
+                    </p>
+                    <p className="text-[10px] text-amber-300/90 font-bold">
+                      Desbloqueos disponibles hoy: {rewardUnlockPrompt.remainingUnlocks} de 3
+                    </p>
+                  </div>
+                  <div className="space-y-2 pt-1">
+                    <button
+                      type="button"
+                      onClick={handleStartVoluntaryRewardAd}
+                      className="w-full py-3 px-4 rounded-2xl bg-gradient-to-r from-[#ffb800] via-[#ffa000] to-[#ff8800] hover:brightness-110 text-black font-black text-xs uppercase tracking-wider shadow-lg active:scale-95 transition-all cursor-pointer flex items-center justify-center gap-2"
+                    >
+                      <Play size={14} className="fill-black" />
+                      <span>Ver Anuncio y Desbloquear (+1)</span>
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setRewardUnlockPrompt(null)}
+                      className="w-full py-2.5 px-4 rounded-2xl bg-white/5 hover:bg-white/10 text-zinc-300 text-xs font-bold transition-all cursor-pointer"
+                    >
+                      Ahora no
+                    </button>
+                  </div>
+                </>
+              )}
+            </div>
+          </div>
         )}
       </div>
     </div>

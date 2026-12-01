@@ -109,7 +109,7 @@ export default function VitrinaView({
   const baseUrl = isLocal ? 'http://127.0.0.1:4000/' : tunnelVitrinaUrl;
 
   const params = new URLSearchParams();
-  params.set('v', '29.9');
+  params.set('v', '30.0');
   params.set('embedded', '1');
   if (typeof window !== 'undefined') {
     const origin = isNative ? 'https://spotplay-lime.vercel.app' : window.location.origin;

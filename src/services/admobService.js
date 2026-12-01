@@ -16,11 +16,12 @@ export const DEFAULT_ADMOB_CONFIG = {
   // App ID de AdMob (Android - ID de prueba oficial en desarrollo)
   appId: 'ca-app-pub-3940256099942544~3347511713',
 
-  // Bloques de Anuncios Estándar (Ad Units)
+  // Bloques de Anuncios Estándar y Bonificados (Ad Units)
   adUnits: {
     bannerId: 'ca-app-pub-3940256099942544/6300978111',
     interstitialId: 'ca-app-pub-3940256099942544/1033173712',
     nativeFeedId: 'ca-app-pub-3940256099942544/2247696110',
+    rewardedUploadId: 'ca-app-pub-3940256099942544/5224354917',
   },
 
   feedAdFrequency: 6,
@@ -29,6 +30,7 @@ export const DEFAULT_ADMOB_CONFIG = {
   isBannerEnabled: true,
   isNativeFeedEnabled: true,
   isInterstitialEnabled: true,
+  isRewardedUploadEnabled: true,
   isTestMode: true,
 };
 
@@ -176,5 +178,55 @@ export function trackAdClick() {
     return updated;
   } catch {
     return DEFAULT_ADMOB_METRICS;
+  }
+}
+
+export function trackRewardedAdCompletion() {
+  try {
+    const current = loadAdMobMetrics();
+    const rewardedRpm = 0.012; // Mayor eCPM oficial de anuncios bonificados
+    const updatedEst = Number(((current.estimatedRevenueUSD || 0) + rewardedRpm).toFixed(4));
+    const updated = {
+      ...current,
+      impressions: (current.impressions || 0) + 1,
+      estimatedRevenueUSD: updatedEst,
+      totalEarnedUSD: updatedEst,
+    };
+    saveAdMobMetrics(updated);
+    return updated;
+  } catch {
+    return DEFAULT_ADMOB_METRICS;
+  }
+}
+
+/**
+ * Ejecuta un Anuncio Bonificado Nativo (Rewarded Video) en Android APK vía @capacitor-community/admob.
+ * Devuelve `{ nativeCompleted: true }` si AdMob nativo mostró y completó la recompensa,
+ * o `{ nativeCompleted: false }` en Web (o sin fill temporal) para usar el reproductor patrocinado de 15s.
+ */
+export async function tryShowNativeRewardedAd() {
+  if (!isNativePlatform()) {
+    return { nativeCompleted: false };
+  }
+
+  try {
+    await initializeAdMob();
+    const config = loadAdMobConfig();
+    const adId = config?.adUnits?.rewardedUploadId || DEFAULT_ADMOB_CONFIG.adUnits.rewardedUploadId;
+
+    await AdMob.prepareRewardVideoAd({
+      adId,
+      isTesting: Boolean(config.isTestMode),
+    });
+
+    const rewardItem = await AdMob.showRewardVideoAd();
+    if (rewardItem) {
+      trackRewardedAdCompletion();
+      return { nativeCompleted: true };
+    }
+    return { nativeCompleted: false };
+  } catch (err) {
+    console.warn('AdMob Rewarded nativo aún sin inventario, usando respaldo patrocinado:', err);
+    return { nativeCompleted: false };
   }
 }

@@ -70,7 +70,7 @@ export async function uploadVideoToR2(file, thumbnailDataUrl, onProgress) {
   const presignRes = await fetch(endpoint, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ folder: 'videos', ext }),
+    body: JSON.stringify({ folder: 'videos', ext, website_hp: '' }),
   });
 
   if (!presignRes.ok) {
@@ -93,7 +93,7 @@ export async function uploadVideoToR2(file, thumbnailDataUrl, onProgress) {
       const thumbPresignRes = await fetch(endpoint, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ folder: 'thumbnails', ext: 'jpg' }),
+        body: JSON.stringify({ folder: 'thumbnails', ext: 'jpg', website_hp: '' }),
       });
       if (thumbPresignRes.ok) {
         const thumbData = await thumbPresignRes.json();

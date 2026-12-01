@@ -3,6 +3,7 @@ import { Bell, X, Bookmark, ArrowRight, ArrowLeft, UserCheck, UserPlus, Check } 
 import HeaderNav from './components/HeaderNav';
 import BottomNav from './components/BottomNav';
 import VideoCard from './components/VideoCard';
+import FeedAdCard from './components/FeedAdCard';
 import CommentsDrawer from './components/CommentsDrawer';
 import ShareModal from './components/ShareModal';
 import ShareAppModal from './components/ShareAppModal';
@@ -11,7 +12,7 @@ import AudioDetailModal from './components/AudioDetailModal';
 import CreatorProfileView from './components/CreatorProfileView';
 import EditProfileModal from './components/EditProfileModal';
 import EditVideoModal from './components/EditVideoModal';
-import { initializeAdMob } from './services/admobService';
+import { initializeAdMob, loadAdMobConfig } from './services/admobService';
 import DirectMessagesDrawer from './components/DirectMessagesDrawer';
 import AuthModal from './components/AuthModal';
 import ProfileView from './components/ProfileView';
@@ -906,7 +907,28 @@ export default function App() {
       }
     });
 
-    return ordered.length > 0 ? ordered : visibleVideos;
+    const baseList = ordered.length > 0 ? ordered : visibleVideos;
+
+    // 5. 📢 Intercalar Tarjeta Publicitaria Google AdMob cada 6 videos en el scroll del Feed
+    const adConfig = loadAdMobConfig();
+    const adFreq = Math.max(3, Number(adConfig?.feedAdFrequency) || 6);
+    if (adConfig?.isNativeFeedEnabled === false || baseList.length < adFreq) {
+      return baseList;
+    }
+
+    const withAds = [];
+    baseList.forEach((vidItem, idx) => {
+      withAds.push(vidItem);
+      if ((idx + 1) % adFreq === 0) {
+        withAds.push({
+          id: `admob-feed-slot-${idx}`,
+          feedInstanceId: `admob-slot-${idx}-${vidItem.feedInstanceId || vidItem.id}`,
+          isAdCard: true,
+        });
+      }
+    });
+
+    return withAds;
   }, [videos, feedSequence, feedFilter, blockedUsers]);
 
   // 🎬 Detección y salto directo a video compartido por enlace (#video-[id] o ?v=[id])
@@ -1859,7 +1881,7 @@ export default function App() {
   useEffect(() => {
     if (currentTab !== 'feed' || !isFeedPlaybackActive) return;
     const currentVideo = displayedVideos[activeVideoIndex];
-    if (!currentVideo || !currentVideo.id) return;
+    if (!currentVideo || !currentVideo.id || currentVideo.isAdCard) return;
 
     if (lastViewedVideoIdRef.current === currentVideo.id) return;
 
@@ -1960,43 +1982,60 @@ export default function App() {
               className="w-full h-full overflow-y-scroll snap-y snap-mandatory no-scrollbar bg-black"
             >
               {displayedVideos.length > 0 ? (
-                displayedVideos.map((video, index) => (
-                  <div
-                    key={video.feedInstanceId || `${video.id}-${index}`}
-                    ref={(el) => (videoRefs.current[index] = el)}
-                    data-index={index}
-                    className="w-full h-full snap-start snap-always relative shrink-0"
-                  >
-                    <VideoCard
-                      video={video}
-                      isActive={isFeedPlaybackActive && activeVideoIndex === index}
-                      preloadMode={
-                        activeVideoIndex === index
-                          ? 'auto'
-                          : index === activeVideoIndex + 1
-                          ? 'metadata'
-                          : 'none'
-                      }
-                      shouldMountMedia={index === activeVideoIndex || index === activeVideoIndex + 1}
-                      isMuted={isMuted}
-                      onToggleMute={() => setIsMuted((prev) => !prev)}
-                      onToggleLike={handleToggleLike}
-                      onToggleBookmark={handleToggleBookmark}
-                      onToggleFollow={handleToggleFollow}
-                      onOpenComments={setActiveCommentVideo}
-                      onOpenShare={setActiveShareVideo}
-                      onOpenAudioDetail={setActiveAudioDetail}
-                      onOpenCreatorProfile={handleOpenCreatorOrMyProfile}
-                      onOpenMyProfile={() => setCurrentTab('profile')}
-                      onEditVideo={handleOpenEditVideo}
-                      currentUser={currentUser}
-                      onOpenDirectChat={(creator) => setActiveChatPartner(creator)}
-                      currentUserId={currentUser.id}
-                      onOpenReport={handleOpenReport}
-                      onOpenVitrinaStore={handleOpenVitrinaStoreFromVideo}
-                    />
-                  </div>
-                ))
+                displayedVideos.map((video, index) => {
+                  const nextIsAd = Boolean(displayedVideos[activeVideoIndex + 1]?.isAdCard);
+                  const shouldPreloadNextReal =
+                    index === activeVideoIndex + 1 || (nextIsAd && index === activeVideoIndex + 2);
+
+                  return (
+                    <div
+                      key={video.feedInstanceId || `${video.id}-${index}`}
+                      ref={(el) => (videoRefs.current[index] = el)}
+                      data-index={index}
+                      className="w-full h-full snap-start snap-always relative shrink-0"
+                    >
+                      {video.isAdCard ? (
+                        <FeedAdCard
+                          isActive={isFeedPlaybackActive && activeVideoIndex === index}
+                          onOpenVitrina={() => {
+                            setVitrinaOpenStore(false);
+                            setVitrinaStoreTarget(null);
+                            setCurrentTab('vitrina');
+                          }}
+                        />
+                      ) : (
+                        <VideoCard
+                          video={video}
+                          isActive={isFeedPlaybackActive && activeVideoIndex === index}
+                          preloadMode={
+                            activeVideoIndex === index
+                              ? 'auto'
+                              : shouldPreloadNextReal
+                              ? 'metadata'
+                              : 'none'
+                          }
+                          shouldMountMedia={activeVideoIndex === index || shouldPreloadNextReal}
+                          isMuted={isMuted}
+                          onToggleMute={() => setIsMuted((prev) => !prev)}
+                          onToggleLike={handleToggleLike}
+                          onToggleBookmark={handleToggleBookmark}
+                          onToggleFollow={handleToggleFollow}
+                          onOpenComments={setActiveCommentVideo}
+                          onOpenShare={setActiveShareVideo}
+                          onOpenAudioDetail={setActiveAudioDetail}
+                          onOpenCreatorProfile={handleOpenCreatorOrMyProfile}
+                          onOpenMyProfile={() => setCurrentTab('profile')}
+                          onEditVideo={handleOpenEditVideo}
+                          currentUser={currentUser}
+                          onOpenDirectChat={(creator) => setActiveChatPartner(creator)}
+                          currentUserId={currentUser.id}
+                          onOpenReport={handleOpenReport}
+                          onOpenVitrinaStore={handleOpenVitrinaStoreFromVideo}
+                        />
+                      )}
+                    </div>
+                  );
+                })
               ) : (
                 <div className="w-full h-full flex flex-col items-center justify-center text-center p-6 text-white">
                   <p className="text-base font-extrabold mb-1">Aún no sigues a creadores</p>
