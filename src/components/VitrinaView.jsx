@@ -1,7 +1,15 @@
-import React, { useState, useEffect, useRef } from 'react';
+import React, { useState, useEffect, useRef, useCallback } from 'react';
 import { Capacitor } from '@capacitor/core';
+import { ArrowLeft, Store } from 'lucide-react';
 
-export default function VitrinaView({ currentUser, onBack, onOpenAuth, openStore = false, isVisible = true }) {
+export default function VitrinaView({
+  currentUser,
+  onBack,
+  onOpenAuth,
+  openStore = false,
+  storeTarget = null,
+  isVisible = true,
+}) {
   const [isLoading, setIsLoading] = useState(true);
   const [iframeKey, setIframeKey] = useState(1);
   const iframeRef = useRef(null);
@@ -13,9 +21,7 @@ export default function VitrinaView({ currentUser, onBack, onOpenAuth, openStore
         fetch('https://vitrinaspot.onrender.com/api/pricing', { mode: 'no-cors', cache: 'no-store' }).catch(() => {});
       } catch (e) {}
     };
-    // Ping inmediato de calentamiento
     keepAlivePing();
-    // Ping preventivo cada 8 minutos para garantizar respuesta en 0 segundos
     const interval = setInterval(keepAlivePing, 8 * 60 * 1000);
     return () => clearInterval(interval);
   }, []);
@@ -38,18 +44,51 @@ export default function VitrinaView({ currentUser, onBack, onOpenAuth, openStore
     return () => window.removeEventListener('message', handleMessage);
   }, [onBack, onOpenAuth]);
 
-  // Si openStore cambia dinámicamente, sincronizamos con la vitrina ya cargada
+  const dispatchStoreTarget = useCallback((target) => {
+    if (!target || !iframeRef.current || !iframeRef.current.contentWindow) return;
+    try {
+      iframeRef.current.contentWindow.postMessage(
+        {
+          type: 'SPOTPLAY_VIEW_CREATOR_STORE',
+          storeId: target.storeId || '',
+          creatorUid: target.creatorUid || '',
+          creatorEmail: target.creatorEmail || '',
+          creatorWhatsapp: target.creatorWhatsapp || '',
+          creatorName: target.creatorName || '',
+          productName: target.productName || '',
+          fromVideo: Boolean(target.fromVideo),
+        },
+        '*'
+      );
+    } catch (err) {}
+  }, []);
+
+  // Si openStore cambia dinámicamente (ej. desde Perfil), sincronizamos con la vitrina ya cargada
   useEffect(() => {
     if (openStore && iframeRef.current && iframeRef.current.contentWindow) {
       try {
-        iframeRef.current.contentWindow.postMessage({
-          type: 'SPOTPLAY_OPEN_STORE',
-          openStore: true,
-          uid: currentUser?.id
-        }, '*');
+        iframeRef.current.contentWindow.postMessage(
+          {
+            type: 'SPOTPLAY_OPEN_STORE',
+            openStore: true,
+            uid: currentUser?.id,
+          },
+          '*'
+        );
       } catch (err) {}
     }
   }, [openStore, currentUser]);
+
+  // Si venimos desde el botón comercial de un video en el Feed, abrir la tienda específica en Vitrina
+  useEffect(() => {
+    if (storeTarget && isVisible) {
+      dispatchStoreTarget(storeTarget);
+      const retryTimer = setTimeout(() => {
+        dispatchStoreTarget(storeTarget);
+      }, 350);
+      return () => clearTimeout(retryTimer);
+    }
+  }, [storeTarget, isVisible, dispatchStoreTarget]);
 
   // Temporizador de seguridad para ocultar spinner si la carga tarda más de 3.5 segundos
   useEffect(() => {
@@ -61,43 +100,35 @@ export default function VitrinaView({ currentUser, onBack, onOpenAuth, openStore
 
   // Detección de entorno: Nativo Android (APK) vs Render producción vs Túnel Cloudflare vs Desarrollo local
   const isNative = typeof Capacitor !== 'undefined' && Capacitor.isNativePlatform();
-  const isLocal = !isNative && typeof window !== 'undefined' && (window.location.hostname === 'localhost' || window.location.hostname === '127.0.0.1');
-  const isTunnel = typeof window !== 'undefined' && window.location.hostname.includes('trycloudflare.com');
+  const isLocal =
+    !isNative &&
+    typeof window !== 'undefined' &&
+    (window.location.hostname === 'localhost' || window.location.hostname === '127.0.0.1');
   const tunnelVitrinaUrl = 'https://reflects-wet-heated-likewise.trycloudflare.com/';
 
-  // En la App Nativa APK, siempre usar la URL segura oficial de producción (HTTPS)
   const baseUrl = isLocal ? 'http://127.0.0.1:4000/' : tunnelVitrinaUrl;
 
-
-  const externalUrl = isLocal ? 'http://127.0.0.1:4000/' : tunnelVitrinaUrl;
-
-
-
   const params = new URLSearchParams();
-  params.set('v', '29.7');
+  params.set('v', '29.9');
   params.set('embedded', '1');
   if (typeof window !== 'undefined') {
-    const origin = isNative ? 'https://spotplay-1.onrender.com' : window.location.origin;
+    const origin = isNative ? 'https://spotplay-lime.vercel.app' : window.location.origin;
     params.set('spotplay_origin', origin);
   }
 
   const isGuest = !currentUser || !currentUser.id || currentUser.id === 'guest';
 
-  // Si se solicita abrir la tienda del usuario directamente (ej. desde Perfil)
   if (openStore && !isGuest) {
     params.set('open_store', '1');
   }
 
-  // Si es invitado, indicar explícitamente a VitrinaSpot que limpie cualquier sesión previa
   if (isGuest) {
     params.set('guest', '1');
     params.delete('open_store');
   } else {
-    // SSO Automático: si el usuario está autenticado en Spot Play, lo identificamos en la Vitrina
     params.set('sso', '1');
     params.set('uid', currentUser.id);
     params.set('name', currentUser.name || currentUser.username || '');
-    // Jamás pasar base64 en la URL para evitar errores 414 de URL demasiado larga
     if (currentUser.avatar && !currentUser.avatar.startsWith('data:') && currentUser.avatar.length < 300) {
       params.set('avatar', currentUser.avatar);
     }
@@ -106,45 +137,82 @@ export default function VitrinaView({ currentUser, onBack, onOpenAuth, openStore
 
   const vitrinaUrl = `${baseUrl}?${params.toString()}`;
 
-  const handleOpenExternal = () => {
-    window.open(`${externalUrl}?${params.toString()}`, '_blank');
-  };
-
-  const handleRefresh = () => {
-    setIsLoading(true);
-    setIframeKey((prev) => prev + 1);
-  };
-
   const handleIframeLoad = () => {
     setIsLoading(false);
     if (iframeRef.current && iframeRef.current.contentWindow) {
       if (isGuest) {
         try {
-          iframeRef.current.contentWindow.postMessage({
-            type: 'SPOTPLAY_LOGOUT_STORE'
-          }, '*');
+          iframeRef.current.contentWindow.postMessage(
+            {
+              type: 'SPOTPLAY_LOGOUT_STORE',
+            },
+            '*'
+          );
         } catch (e) {}
       } else {
         try {
-          iframeRef.current.contentWindow.postMessage({
-            type: 'SPOTPLAY_AUTH_SYNC',
-            user: {
-              id: currentUser.id,
-              name: currentUser.name || currentUser.username || '',
-              avatar: currentUser.avatar || '',
-              email: currentUser.email || '',
-            }
-          }, '*');
+          iframeRef.current.contentWindow.postMessage(
+            {
+              type: 'SPOTPLAY_AUTH_SYNC',
+              user: {
+                id: currentUser.id,
+                name: currentUser.name || currentUser.username || '',
+                avatar: currentUser.avatar || '',
+                email: currentUser.email || '',
+              },
+            },
+            '*'
+          );
         } catch (err) {}
+      }
+
+      if (storeTarget) {
+        dispatchStoreTarget(storeTarget);
+        setTimeout(() => dispatchStoreTarget(storeTarget), 500);
       }
     }
   };
+
+  const cameFromVideo = Boolean(storeTarget?.fromVideo);
 
   return (
     <div
       className="relative w-full h-full flex flex-col bg-[#121723] z-20 pb-[max(78px,calc(env(safe-area-inset-bottom,14px)+66px))]"
       style={{ paddingTop: 'max(1px, calc(env(safe-area-inset-top, 10px) - 9px))' }}
     >
+      {/* 🔙 Barra Superior Directa para Devolverse al Feed de Spot Play */}
+      <div
+        className={`w-full shrink-0 px-3 py-2 flex items-center justify-between gap-2 border-b z-30 ${
+          cameFromVideo
+            ? 'bg-gradient-to-r from-[#1a1405] via-[#141926] to-[#121723] border-amber-400/35 shadow-[0_4px_16px_rgba(0,0,0,0.5)]'
+            : 'bg-[#0e121b] border-white/10'
+        }`}
+      >
+        <button
+          type="button"
+          onClick={() => {
+            if (onBack) onBack();
+          }}
+          className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs font-extrabold transition-all active:scale-95 cursor-pointer shadow-md ${
+            cameFromVideo
+              ? 'bg-gradient-to-r from-[#ffb800] via-[#ffa000] to-[#ff8800] text-black border border-amber-200'
+              : 'bg-white/10 hover:bg-white/15 text-white border border-white/15'
+          }`}
+        >
+          <ArrowLeft size={14} className="stroke-[2.8]" />
+          <span>{cameFromVideo ? 'Volver al video en Spot Play' : 'Volver al Feed de Spot Play'}</span>
+        </button>
+
+        {cameFromVideo && (
+          <div className="flex items-center gap-1.5 min-w-0 text-[11px] text-amber-300 font-bold truncate">
+            <Store size={13} className="shrink-0 text-[#ffb800]" />
+            <span className="truncate">
+              {storeTarget?.creatorName ? `Tienda de ${storeTarget.creatorName}` : 'Tienda en Vitrina'}
+            </span>
+          </div>
+        )}
+      </div>
+
       {/* Contenedor del Iframe / Webview a Pantalla Completa Nativa */}
       <div className="relative flex-1 w-full min-h-0 overflow-hidden bg-[#0c0f14]">
         {isLoading && (

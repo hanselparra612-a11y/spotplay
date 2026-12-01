@@ -67,7 +67,8 @@ export default function EditVideoModal({
   const [productPrice, setProductPrice] = useState('');
   const [productWhatsApp, setProductWhatsApp] = useState('3128525929');
   const [productTelegram, setProductTelegram] = useState('');
-  const [productPrimaryChat, setProductPrimaryChat] = useState('whatsapp');
+  const [productPrimaryChat, setProductPrimaryChat] = useState('vitrina');
+  const [vitrinaStoreInput, setVitrinaStoreInput] = useState('');
   const thumbnailInputRef = useRef(null);
 
   useEffect(() => {
@@ -86,14 +87,20 @@ export default function EditVideoModal({
         setProductPrice(video.product.price ? String(video.product.price) : '');
         setProductWhatsApp((video.product.whatsapp || '3128525929').replace(/^57/, ''));
         setProductTelegram(video.product.telegram || video.author?.telegram || '');
-        setProductPrimaryChat(video.product.primaryChat || video.author?.primaryChat || 'whatsapp');
+        setProductPrimaryChat(
+          video.product.actionType === 'vitrina' || video.product.primaryChat === 'vitrina'
+            ? 'vitrina'
+            : video.product.primaryChat || video.author?.primaryChat || 'whatsapp'
+        );
+        setVitrinaStoreInput(video.product.vitrinaStoreId || '');
       } else {
         setHasProduct(false);
         setProductName('');
         setProductPrice('');
         setProductWhatsApp('3128525929');
         setProductTelegram(video.author?.telegram || '');
-        setProductPrimaryChat(video.author?.primaryChat || 'whatsapp');
+        setProductPrimaryChat('vitrina');
+        setVitrinaStoreInput('');
       }
 
       if (Array.isArray(video.tags) && video.tags.length > 0) {
@@ -131,6 +138,17 @@ export default function EditVideoModal({
           .filter(Boolean)
       : (Array.isArray(video.tags) ? video.tags : []);
 
+    const extractStoreId = (rawVal) => {
+      if (!rawVal || typeof rawVal !== 'string') return '';
+      const trimmed = rawVal.trim();
+      const match = trimmed.match(/[?&]store=([^&#]+)/i);
+      if (match && match[1]) return decodeURIComponent(match[1]);
+      return trimmed;
+    };
+
+    const effectiveProductName =
+      productName.trim() || (productPrimaryChat === 'vitrina' ? 'Ver mi Tienda' : '');
+
     const updatedVideo = {
       ...video,
       description: description.trim(),
@@ -144,13 +162,16 @@ export default function EditVideoModal({
       isPinned,
       thumbnail: customThumbnail || video.thumbnail,
       cover: customThumbnail || video.cover,
-      product: hasProduct && productName.trim() ? {
+      product: hasProduct && effectiveProductName ? {
         id: video.product?.id || ('prod-' + Date.now()),
-        name: productName.trim(),
+        name: effectiveProductName,
         price: Number(productPrice.toString().replace(/[^0-9]/g, '')) || 0,
+        actionType: productPrimaryChat === 'vitrina' ? 'vitrina' : 'chat',
+        primaryChat: productPrimaryChat || 'vitrina',
+        vitrinaStoreId: extractStoreId(vitrinaStoreInput),
+        creatorUid: video.product?.creatorUid || video.author?.id || 'me',
         whatsapp: normalizeWhatsAppNumber(productWhatsApp.trim() || ''),
         telegram: normalizeTelegramUser(productTelegram.trim() || ''),
-        primaryChat: productPrimaryChat || 'whatsapp',
       } : null,
       updatedAt: new Date().toISOString(),
     };
@@ -412,7 +433,7 @@ export default function EditVideoModal({
             </div>
           </div>
 
-          {/* 5. 🛍️ Producto Vinculado a Vitrina / Pedidos WhatsApp */}
+          {/* 5. 🛍️ Botón Comercial Vinculado a Tienda en Vitrina / Pedidos */}
           <div className="p-3.5 rounded-2xl bg-gradient-to-br from-amber-500/10 via-[#181d2a] to-emerald-500/10 border border-amber-400/30 space-y-3">
             <div className="flex items-center justify-between cursor-pointer" onClick={() => setHasProduct((prev) => !prev)}>
               <div className="flex items-center gap-2">
@@ -421,13 +442,13 @@ export default function EditVideoModal({
                 </div>
                 <div>
                   <h4 className="text-xs font-black text-white flex items-center gap-1.5">
-                    <span>Etiqueta de Pedidos WhatsApp</span>
-                    <span className="text-[9px] px-1.5 py-0.2 bg-emerald-500/20 text-emerald-300 rounded-full border border-emerald-400/30 font-bold">
-                      Tienda Directa
+                    <span>Botón hacia mi Tienda Vitrina</span>
+                    <span className="text-[9px] px-1.5 py-0.2 bg-amber-400/20 text-amber-300 rounded-full border border-amber-400/40 font-bold">
+                      Comercial
                     </span>
                   </h4>
                   <p className="text-[10px] text-zinc-400">
-                    Muestra un botón dorado en tu video para recibir pedidos al chat
+                    Muestra un botón sobre tu video que lleva directo a tu Tienda en Vitrina
                   </p>
                 </div>
               </div>
@@ -444,20 +465,36 @@ export default function EditVideoModal({
             {hasProduct && (
               <div className="space-y-2.5 pt-2 border-t border-white/10 animate-in fade-in duration-150">
                 <div>
-                  <label className="block text-[10px] font-bold text-zinc-300 uppercase tracking-wider mb-1">
-                    Nombre del Producto o Promoción *
+                  <label className="block text-[10px] font-bold text-amber-300 uppercase tracking-wider mb-1">
+                    Destino al Tocar el Botón
                   </label>
-                  <input
-                    type="text"
-                    value={productName}
-                    onChange={(e) => setProductName(e.target.value)}
-                    placeholder="Ej. Tienda de Mamá, Desayuno Sorpresa, Zapatillas..."
-                    className="w-full bg-[#12151e] border border-white/15 rounded-xl px-3 py-2 text-white text-xs focus:outline-none focus:border-amber-400 font-medium"
-                    required={hasProduct}
-                  />
+                  <select
+                    value={productPrimaryChat}
+                    onChange={(e) => setProductPrimaryChat(e.target.value)}
+                    className="w-full bg-[#12151e] border border-amber-400/40 rounded-xl px-2.5 py-2 text-white text-xs focus:outline-none focus:border-amber-400 font-bold"
+                  >
+                    <option value="vitrina">🏪 Ir a mi Tienda en Vitrina (Recomendado)</option>
+                    <option value="whatsapp">💬 WhatsApp Directo</option>
+                    <option value="telegram">✈️ Telegram Directo</option>
+                    <option value="both">✨ WhatsApp + Telegram</option>
+                  </select>
                 </div>
 
                 <div className="grid grid-cols-2 gap-2.5">
+                  <div>
+                    <label className="block text-[10px] font-bold text-zinc-300 uppercase tracking-wider mb-1">
+                      {productPrimaryChat === 'vitrina' ? 'Texto del Botón / Producto' : 'Nombre del Producto *'}
+                    </label>
+                    <input
+                      type="text"
+                      value={productName}
+                      onChange={(e) => setProductName(e.target.value)}
+                      placeholder={productPrimaryChat === 'vitrina' ? 'Ej. Ver mi Tienda, Oferta...' : 'Ej. Desayuno, Zapatillas...'}
+                      className="w-full bg-[#12151e] border border-white/15 rounded-xl px-3 py-2 text-white text-xs focus:outline-none focus:border-amber-400 font-medium"
+                      required={hasProduct && productPrimaryChat !== 'vitrina'}
+                    />
+                  </div>
+
                   <div>
                     <label className="block text-[10px] font-bold text-zinc-300 uppercase tracking-wider mb-1">
                       Precio en COP (Opcional)
@@ -470,60 +507,65 @@ export default function EditVideoModal({
                       className="w-full bg-[#12151e] border border-white/15 rounded-xl px-3 py-2 text-white text-xs focus:outline-none focus:border-amber-400 font-mono"
                     />
                   </div>
-
-                  <div>
-                    <label className="block text-[10px] font-bold text-amber-300 uppercase tracking-wider mb-1">
-                      Canal de Pedidos
-                    </label>
-                    <select
-                      value={productPrimaryChat}
-                      onChange={(e) => setProductPrimaryChat(e.target.value)}
-                      className="w-full bg-[#12151e] border border-white/15 rounded-xl px-2 py-2 text-white text-xs focus:outline-none focus:border-amber-400 font-bold"
-                    >
-                      <option value="whatsapp">💬 WhatsApp</option>
-                      <option value="telegram">✈️ Telegram</option>
-                      <option value="both">✨ Ambos</option>
-                    </select>
-                  </div>
                 </div>
 
-                <div className="grid grid-cols-2 gap-2.5">
-                  <div>
-                    <label className="block text-[10px] font-bold text-emerald-400 uppercase tracking-wider mb-1">
-                      WhatsApp (+57)
+                {productPrimaryChat === 'vitrina' ? (
+                  <div className="space-y-1.5">
+                    <label className="block text-[10px] font-bold text-emerald-300 uppercase tracking-wider">
+                      ID o Enlace de Tienda (Opcional · Automático)
                     </label>
-                    <div className="relative flex items-center">
-                      <span className="absolute left-2.5 text-emerald-400 font-bold text-[11px]">+57</span>
-                      <input
-                        type="tel"
-                        value={productWhatsApp}
-                        onChange={(e) => setProductWhatsApp(e.target.value)}
-                        placeholder="Ej. 3128525929"
-                        className="w-full bg-[#12151e] border border-white/15 rounded-xl pl-9 pr-2.5 py-2 text-white text-xs focus:outline-none focus:border-emerald-400 font-mono font-bold"
-                      />
-                    </div>
+                    <input
+                      type="text"
+                      value={vitrinaStoreInput}
+                      onChange={(e) => setVitrinaStoreInput(e.target.value)}
+                      placeholder="Déjalo vacío para abrir tu tienda automáticamente"
+                      className="w-full bg-[#12151e] border border-white/15 rounded-xl px-3 py-2 text-white text-[11px] focus:outline-none focus:border-emerald-400"
+                    />
+                    <p className="text-[10px] text-emerald-300/90 font-medium leading-snug">
+                      ✓ Al picar el botón sobre este video, llevará directo a tu tienda en Vitrina y mostrará arriba el botón para devolverse al Feed de Spot Play.
+                    </p>
                   </div>
+                ) : (
+                  <>
+                    <div className="grid grid-cols-2 gap-2.5">
+                      <div>
+                        <label className="block text-[10px] font-bold text-emerald-400 uppercase tracking-wider mb-1">
+                          WhatsApp (+57)
+                        </label>
+                        <div className="relative flex items-center">
+                          <span className="absolute left-2.5 text-emerald-400 font-bold text-[11px]">+57</span>
+                          <input
+                            type="tel"
+                            value={productWhatsApp}
+                            onChange={(e) => setProductWhatsApp(e.target.value)}
+                            placeholder="Ej. 3128525929"
+                            className="w-full bg-[#12151e] border border-white/15 rounded-xl pl-9 pr-2.5 py-2 text-white text-xs focus:outline-none focus:border-emerald-400 font-mono font-bold"
+                          />
+                        </div>
+                      </div>
 
-                  <div>
-                    <label className="block text-[10px] font-bold text-sky-400 uppercase tracking-wider mb-1">
-                      Telegram (@)
-                    </label>
-                    <div className="relative flex items-center">
-                      <span className="absolute left-2.5 text-sky-400 font-bold text-[11px]">@</span>
-                      <input
-                        type="text"
-                        value={productTelegram.replace(/^@/, '').replace(/^https?:\/\/t\.me\//i, '')}
-                        onChange={(e) => setProductTelegram(e.target.value)}
-                        placeholder="Ej. MiTienda"
-                        className="w-full bg-[#12151e] border border-white/15 rounded-xl pl-6 pr-2.5 py-2 text-white text-xs focus:outline-none focus:border-sky-400 font-mono font-bold"
-                      />
+                      <div>
+                        <label className="block text-[10px] font-bold text-sky-400 uppercase tracking-wider mb-1">
+                          Telegram (@)
+                        </label>
+                        <div className="relative flex items-center">
+                          <span className="absolute left-2.5 text-sky-400 font-bold text-[11px]">@</span>
+                          <input
+                            type="text"
+                            value={productTelegram.replace(/^@/, '').replace(/^https?:\/\/t\.me\//i, '')}
+                            onChange={(e) => setProductTelegram(e.target.value)}
+                            placeholder="Ej. MiTienda"
+                            className="w-full bg-[#12151e] border border-white/15 rounded-xl pl-6 pr-2.5 py-2 text-white text-xs focus:outline-none focus:border-sky-400 font-mono font-bold"
+                          />
+                        </div>
+                      </div>
                     </div>
-                  </div>
-                </div>
 
-                <p className="text-[10px] text-amber-300/90 font-medium flex items-center gap-1">
-                  ✓ Configurado para recibir pedidos vía {productPrimaryChat === 'both' ? 'WhatsApp y Telegram' : productPrimaryChat === 'telegram' ? 'Telegram (@' + (productTelegram || 'usuario') + ')' : 'WhatsApp (+57 ' + (productWhatsApp || '3128525929') + ')'}
-                </p>
+                    <p className="text-[10px] text-amber-300/90 font-medium flex items-center gap-1">
+                      ✓ Configurado para recibir pedidos vía {productPrimaryChat === 'both' ? 'WhatsApp y Telegram' : productPrimaryChat === 'telegram' ? 'Telegram (@' + (productTelegram || 'usuario') + ')' : 'WhatsApp (+57 ' + (productWhatsApp || '3128525929') + ')'}
+                    </p>
+                  </>
+                )}
               </div>
             )}
           </div>

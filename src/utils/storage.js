@@ -315,7 +315,7 @@ export function loadPersistedVideos() {
     }
     const deletedIds = getDeletedVideoIds();
     return list.filter((v) => !deletedIds.has(v.id) && !v.description?.toLowerCase().includes('piloto')).map((v) => {
-      const { product, isPromoted, promotedCta, ...cleanVid } = v;
+      const { isPromoted, promotedCta, ...cleanVid } = v;
       const realCommentsList = (v.comments || []).map((c) => ({
         ...c,
         text: typeof c.text === 'string'
@@ -411,7 +411,7 @@ export function savePersistedVideos(videos) {
   try {
     // Preservar los videos del usuario sin persistir URLs efímeras de blobs muertas en localStorage
     const serializableVideos = (videos || [])
-      .map(({ product, isPromoted, promotedCta, ...cleanVid }) => {
+      .map(({ isPromoted, promotedCta, ...cleanVid }) => {
         let cleanAuthor = cleanVid.author;
         if (cleanAuthor && typeof cleanAuthor.avatar === 'string' && cleanAuthor.avatar.startsWith('data:image')) {
           cleanAuthor = { ...cleanAuthor, avatar: '/default-avatar.png' };

@@ -67,13 +67,14 @@ export default function UploadModal({
     initialSound ? `${initialSound.title}` : 'Sonido original - Mi Perfil'
   );
 
-  // 🛍️ Video Commerce Fields
+  // 🛍️ Video Commerce Fields (Puente directo a Tienda en Vitrina o Chat)
   const [isCommercialVideo, setIsCommercialVideo] = useState(false);
   const [productName, setProductName] = useState('');
   const [productPrice, setProductPrice] = useState('');
   const [productWhatsApp, setProductWhatsApp] = useState(currentUser?.whatsapp || '3128525929');
   const [productTelegram, setProductTelegram] = useState(currentUser?.telegram || '');
-  const [productPrimaryChat, setProductPrimaryChat] = useState(currentUser?.primaryChat || 'whatsapp');
+  const [productPrimaryChat, setProductPrimaryChat] = useState('vitrina');
+  const [vitrinaStoreInput, setVitrinaStoreInput] = useState('');
 
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [uploadProgress, setUploadProgress] = useState(0);
@@ -101,7 +102,8 @@ export default function UploadModal({
     setProductPrice('');
     setProductWhatsApp(currentUser?.whatsapp || '3128525929');
     setProductTelegram(currentUser?.telegram || '');
-    setProductPrimaryChat(currentUser?.primaryChat || 'whatsapp');
+    setProductPrimaryChat('vitrina');
+    setVitrinaStoreInput('');
     setIsSuccessSubmitted(false);
     setPublishedVideoInfo(null);
     setUploadProgress(0);
@@ -202,6 +204,17 @@ export default function UploadModal({
     setUploadProgress(15);
 
     try {
+      const extractStoreId = (rawVal) => {
+        if (!rawVal || typeof rawVal !== 'string') return '';
+        const trimmed = rawVal.trim();
+        const match = trimmed.match(/[?&]store=([^&#]+)/i);
+        if (match && match[1]) return decodeURIComponent(match[1]);
+        return trimmed;
+      };
+
+      const effectiveProductName =
+        productName.trim() || (productPrimaryChat === 'vitrina' ? 'Ver mi Tienda' : '');
+
       const videoMeta = {
         author: {
           id: currentUser?.id || 'me',
@@ -212,17 +225,21 @@ export default function UploadModal({
           isVerified: true,
           whatsapp: normalizeWhatsAppNumber(productWhatsApp.trim() || currentUser?.whatsapp || ''),
           telegram: normalizeTelegramUser(productTelegram.trim() || currentUser?.telegram || ''),
-          primaryChat: productPrimaryChat || currentUser?.primaryChat || 'whatsapp',
+          primaryChat: productPrimaryChat || 'vitrina',
         },
         description: caption || '¡Mi nuevo video en Spot Play! 🚀🎬',
         tags: tags.split(',').map((t) => t.trim().replace(/^#/, '')).filter(Boolean),
-        product: isCommercialVideo && productName.trim() ? {
+        product: isCommercialVideo && effectiveProductName ? {
           id: 'prod-' + Date.now(),
-          name: productName.trim(),
+          name: effectiveProductName,
           price: Number(productPrice.toString().replace(/[^0-9]/g, '')) || 0,
+          actionType: productPrimaryChat === 'vitrina' ? 'vitrina' : 'chat',
+          primaryChat: productPrimaryChat || 'vitrina',
+          vitrinaStoreId: extractStoreId(vitrinaStoreInput),
+          creatorUid: currentUser?.id || 'me',
+          creatorEmail: currentUser?.email || '',
           whatsapp: normalizeWhatsAppNumber(productWhatsApp.trim() || currentUser?.whatsapp || ''),
           telegram: normalizeTelegramUser(productTelegram.trim() || currentUser?.telegram || ''),
-          primaryChat: productPrimaryChat || currentUser?.primaryChat || 'whatsapp',
         } : null,
         music: {
           title: musicTitle || 'Sonido original',
@@ -724,11 +741,11 @@ export default function UploadModal({
                   <p className="text-xs font-bold text-white flex items-center gap-1.5">
                     ¿Es un Video Comercial?
                     <span className="text-[9px] font-black uppercase tracking-wider px-2 py-0.5 rounded-full bg-amber-400/20 text-amber-300 border border-amber-400/40">
-                      Vitrina
+                      Tienda Vitrina
                     </span>
                   </p>
                   <p className="text-[10px] text-zinc-400 mt-0.5">
-                    Agrega un botón sobre el video para pedir este producto por WhatsApp
+                    Coloca un botón sobre tu video que lleva directo a tu Tienda en Vitrina
                   </p>
                 </div>
               </div>
@@ -747,22 +764,37 @@ export default function UploadModal({
             {isCommercialVideo && (
               <div className="pt-2 border-t border-white/10 space-y-2.5 animate-in fade-in zoom-in-95 duration-200">
                 <div>
-                  <label className="block text-[10px] font-bold text-zinc-300 uppercase tracking-wider mb-1">
-                    Nombre del Producto o Promoción *
+                  <label className="block text-[10px] font-bold text-amber-300 uppercase tracking-wider mb-1">
+                    Destino al Tocar el Botón
                   </label>
-                  <input
-                    type="text"
-                    value={productName}
-                    onChange={(e) => setProductName(e.target.value)}
-                    placeholder="Ej. Hamburguesa Doble, Zapatillas Streetwear, Vestido..."
-                    className="w-full bg-[#161822] border border-white/10 rounded-xl px-3 py-2 text-white placeholder-zinc-500 text-xs focus:outline-none focus:border-amber-400"
-                  />
+                  <select
+                    value={productPrimaryChat}
+                    onChange={(e) => setProductPrimaryChat(e.target.value)}
+                    className="w-full bg-[#161822] border border-amber-400/40 rounded-xl px-2.5 py-2 text-white text-xs font-bold focus:outline-none focus:border-amber-400"
+                  >
+                    <option value="vitrina">🏪 Ir a mi Tienda en Vitrina (Recomendado)</option>
+                    <option value="whatsapp">💬 Pedidos por WhatsApp</option>
+                    <option value="telegram">✈️ Pedidos por Telegram</option>
+                    <option value="both">✨ WhatsApp + Telegram</option>
+                  </select>
                 </div>
 
                 <div className="grid grid-cols-2 gap-2">
                   <div>
                     <label className="block text-[10px] font-bold text-zinc-300 uppercase tracking-wider mb-1">
-                      Precio en COP ($)
+                      {productPrimaryChat === 'vitrina' ? 'Texto del Botón / Producto' : 'Nombre del Producto *'}
+                    </label>
+                    <input
+                      type="text"
+                      value={productName}
+                      onChange={(e) => setProductName(e.target.value)}
+                      placeholder={productPrimaryChat === 'vitrina' ? 'Ej. Ver mi Tienda, Oferta...' : 'Ej. Zapatillas, Combo...'}
+                      className="w-full bg-[#161822] border border-white/10 rounded-xl px-3 py-2 text-white placeholder-zinc-500 text-xs focus:outline-none focus:border-amber-400"
+                    />
+                  </div>
+                  <div>
+                    <label className="block text-[10px] font-bold text-zinc-300 uppercase tracking-wider mb-1">
+                      Precio COP (Opcional)
                     </label>
                     <input
                       type="number"
@@ -772,48 +804,52 @@ export default function UploadModal({
                       className="w-full bg-[#161822] border border-white/10 rounded-xl px-3 py-2 text-white placeholder-zinc-500 text-xs focus:outline-none focus:border-amber-400"
                     />
                   </div>
-                  <div>
-                    <label className="block text-[10px] font-bold text-amber-300 uppercase tracking-wider mb-1">
-                      Canal de Pedidos
-                    </label>
-                    <select
-                      value={productPrimaryChat}
-                      onChange={(e) => setProductPrimaryChat(e.target.value)}
-                      className="w-full bg-[#161822] border border-white/10 rounded-xl px-2 py-2 text-white text-xs font-bold focus:outline-none focus:border-amber-400"
-                    >
-                      <option value="whatsapp">💬 WhatsApp</option>
-                      <option value="telegram">✈️ Telegram</option>
-                      <option value="both">✨ Ambos</option>
-                    </select>
-                  </div>
                 </div>
 
-                <div className="grid grid-cols-2 gap-2">
-                  <div>
-                    <label className="block text-[10px] font-bold text-emerald-400 uppercase tracking-wider mb-1">
-                      WhatsApp (+57)
-                    </label>
-                    <input
-                      type="tel"
-                      value={productWhatsApp}
-                      onChange={(e) => setProductWhatsApp(e.target.value)}
-                      placeholder="Ej. 3128525929"
-                      className="w-full bg-[#161822] border border-white/10 rounded-xl px-3 py-2 text-white placeholder-zinc-500 text-xs focus:outline-none focus:border-emerald-400 font-mono font-bold"
-                    />
-                  </div>
-                  <div>
-                    <label className="block text-[10px] font-bold text-sky-400 uppercase tracking-wider mb-1">
-                      Telegram (@)
+                {productPrimaryChat === 'vitrina' ? (
+                  <div className="space-y-1.5">
+                    <label className="block text-[10px] font-bold text-emerald-300 uppercase tracking-wider">
+                      ID o Enlace de Tienda (Opcional · Automático)
                     </label>
                     <input
                       type="text"
-                      value={productTelegram}
-                      onChange={(e) => setProductTelegram(e.target.value)}
-                      placeholder="Ej. MiTienda"
-                      className="w-full bg-[#161822] border border-white/10 rounded-xl px-3 py-2 text-white placeholder-zinc-500 text-xs focus:outline-none focus:border-sky-400 font-mono font-bold"
+                      value={vitrinaStoreInput}
+                      onChange={(e) => setVitrinaStoreInput(e.target.value)}
+                      placeholder="Déjalo vacío para abrir tu tienda automáticamente"
+                      className="w-full bg-[#161822] border border-white/10 rounded-xl px-3 py-2 text-white placeholder-zinc-500 text-[11px] focus:outline-none focus:border-emerald-400"
                     />
+                    <p className="text-[10px] text-emerald-300/90 font-medium leading-snug">
+                      ✓ Al picar el botón sobre tu video, los espectadores irán directo a tu tienda en Vitrina y tendrán un botón arriba para volver al video.
+                    </p>
                   </div>
-                </div>
+                ) : (
+                  <div className="grid grid-cols-2 gap-2">
+                    <div>
+                      <label className="block text-[10px] font-bold text-emerald-400 uppercase tracking-wider mb-1">
+                        WhatsApp (+57)
+                      </label>
+                      <input
+                        type="tel"
+                        value={productWhatsApp}
+                        onChange={(e) => setProductWhatsApp(e.target.value)}
+                        placeholder="Ej. 3128525929"
+                        className="w-full bg-[#161822] border border-white/10 rounded-xl px-3 py-2 text-white placeholder-zinc-500 text-xs focus:outline-none focus:border-emerald-400 font-mono font-bold"
+                      />
+                    </div>
+                    <div>
+                      <label className="block text-[10px] font-bold text-sky-400 uppercase tracking-wider mb-1">
+                        Telegram (@)
+                      </label>
+                      <input
+                        type="text"
+                        value={productTelegram}
+                        onChange={(e) => setProductTelegram(e.target.value)}
+                        placeholder="Ej. MiTienda"
+                        className="w-full bg-[#161822] border border-white/10 rounded-xl px-3 py-2 text-white placeholder-zinc-500 text-xs focus:outline-none focus:border-sky-400 font-mono font-bold"
+                      />
+                    </div>
+                  </div>
+                )}
               </div>
             )}
           </div>

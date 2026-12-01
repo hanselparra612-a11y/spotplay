@@ -63,6 +63,7 @@ import {
   toggleFirestoreLike,
   toggleFirestoreBookmark,
   addFirestoreComment,
+  updateFirestoreVideo,
   deleteFirestoreVideo,
   syncDeletedVideoIdsToCloud,
   subscribeDeletedVideoIds,
@@ -189,6 +190,7 @@ export default function App() {
   const [currentUser, setCurrentUser] = useState(loadPersistedUser);
   const [currentTab, setCurrentTab] = useState('feed'); // 'feed' | 'explore' | 'inbox' | 'profile'
   const [vitrinaOpenStore, setVitrinaOpenStore] = useState(false);
+  const [vitrinaStoreTarget, setVitrinaStoreTarget] = useState(null);
   const [feedFilter, setFeedFilter] = useState('foryou'); // 'foryou' | 'following'
   const [activeVideoIndex, setActiveVideoIndex] = useState(0);
   const [isMuted, setIsMuted] = useState(true);
@@ -447,7 +449,7 @@ export default function App() {
               const userBookmarks = new Set(loadPersistedBookmarks());
               const userViews = loadPersistedViews();
               const followedCreators = new Set(loadPersistedFollows());
-              const sanitized = merged.map(({ product, isPromoted, promotedCta, promotedCity, ...v }) => {
+              const sanitized = merged.map(({ isPromoted, promotedCta, promotedCity, ...v }) => {
                 const thumb = v.thumbnail || v.cover || `/uploads/thumbnails/${v.id}.jpg`;
                 const isLiked = userLikes.has(v.id);
                 const rawLikes = typeof v.stats?.likes === 'number' ? v.stats.likes : 0;
@@ -1239,7 +1241,8 @@ export default function App() {
       return updated;
     });
 
-    // Sincronizar actualización con IndexedDB y el servidor central
+    // Sincronizar actualización con Firestore, IndexedDB y el servidor central
+    updateFirestoreVideo(updatedVideo.id, updatedVideo);
     saveVideoToIndexedDB(updatedVideo).catch(() => {});
     fetch(getApiUrl('/api/videos/' + updatedVideo.id), {
       method: 'PUT',
@@ -1250,6 +1253,16 @@ export default function App() {
     setEditingVideo(null);
     setOrderToast({ message: '✅ Video actualizado exitosamente' });
     setTimeout(() => setOrderToast(null), 3000);
+  };
+
+  const handleOpenVitrinaStoreFromVideo = (target) => {
+    setVitrinaOpenStore(false);
+    setVitrinaStoreTarget({
+      ...target,
+      fromVideo: true,
+      requestedAt: Date.now(),
+    });
+    setCurrentTab('vitrina');
   };
 
   const handleDeleteVideo = (videoId) => {
@@ -1969,6 +1982,7 @@ export default function App() {
                       onOpenDirectChat={(creator) => setActiveChatPartner(creator)}
                       currentUserId={currentUser.id}
                       onOpenReport={handleOpenReport}
+                      onOpenVitrinaStore={handleOpenVitrinaStoreFromVideo}
                     />
                   </div>
                 ))
@@ -2098,12 +2112,16 @@ export default function App() {
           <Suspense fallback={<div className="w-full h-full bg-[#0c0f14] flex flex-col items-center justify-center text-white text-xs gap-2"><div className="w-8 h-8 border-2 border-[#ffb800]/20 border-t-[#ffb800] rounded-full animate-spin"></div><span>Abriendo Vitrina Comercial...</span></div>}>
             <VitrinaView
               currentUser={currentUser}
-              onBack={() => setCurrentTab('feed')}
+              onBack={() => {
+                setVitrinaStoreTarget(null);
+                setCurrentTab('feed');
+              }}
               onOpenAuth={(mode) => {
                 setAuthInitialRegister(mode !== 'login');
                 setIsAuthOpen(true);
               }}
               openStore={vitrinaOpenStore}
+              storeTarget={vitrinaStoreTarget}
               isVisible={currentTab === 'vitrina'}
             />
           </Suspense>
@@ -2156,7 +2174,10 @@ export default function App() {
           activeTab={currentTab}
           onSelectTab={(tab) => {
             if (tab === 'profile') setProfileInitialTab('videos');
-            if (tab === 'vitrina') setVitrinaOpenStore(false);
+            if (tab === 'vitrina') {
+              setVitrinaOpenStore(false);
+              setVitrinaStoreTarget(null);
+            }
             if (tab === 'feed' && currentTab === 'feed') {
               handleShuffleFeed();
             }

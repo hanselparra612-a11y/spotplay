@@ -15,6 +15,7 @@ import {
   MoreVertical,
   Flag,
   ShoppingBag,
+  Store,
   Send,
   X,
 } from 'lucide-react';
@@ -43,6 +44,7 @@ function VideoCard({
   onEditVideo,
   onOpenMyProfile,
   onOpenReport,
+  onOpenVitrinaStore,
 }) {
   const authorObj = video.author || {};
   const isViewerOwner = Boolean(
@@ -586,13 +588,17 @@ function VideoCard({
           )}
         </div>
 
-        {/* 🛍️ CÁPSULA COMERCIAL DE PRODUCTO (VIDEO COMMERCE ESTILO TIKTOK SHOP) */}
+        {/* 🛍️ CÁPSULA COMERCIAL DE PRODUCTO / PUENTE DIRECTO A TIENDA VITRINA */}
         {video.product && (() => {
           const rawWa = video.product.whatsapp || authorObj?.whatsapp || (isOwnVideo && currentUser?.whatsapp) || '';
           const cleanWa = normalizeWhatsAppNumber(rawWa);
           const rawTg = video.product.telegram || authorObj?.telegram || (isOwnVideo && currentUser?.telegram) || '';
           const cleanTg = normalizeTelegramUser(rawTg);
-          const primaryChat = video.product.primaryChat || authorObj?.primaryChat || (isOwnVideo && currentUser?.primaryChat) || (cleanTg && !video.product.whatsapp ? 'telegram' : 'whatsapp');
+          const isVitrinaAction =
+            video.product.actionType === 'vitrina' || video.product.primaryChat === 'vitrina';
+          const primaryChat = isVitrinaAction
+            ? 'vitrina'
+            : (video.product.primaryChat || authorObj?.primaryChat || (isOwnVideo && currentUser?.primaryChat) || (cleanTg && !video.product.whatsapp ? 'telegram' : 'whatsapp'));
 
           const orderMsg = buildProductOrderMessage(video.product, video);
           const waUrl = `https://wa.me/${cleanWa}?text=${encodeURIComponent(orderMsg)}`;
@@ -600,6 +606,18 @@ function VideoCard({
 
           const handleProductClick = (e) => {
             e.stopPropagation();
+            if (isVitrinaAction && onOpenVitrinaStore) {
+              onOpenVitrinaStore({
+                storeId: video.product.vitrinaStoreId || '',
+                creatorUid: video.product.creatorUid || (isOwnerVideo ? 'me' : authorObj?.id || ''),
+                creatorEmail: video.product.creatorEmail || authorObj?.email || (isOwnerVideo ? 'leonardoescarlata6@gmail.com' : ''),
+                creatorWhatsapp: cleanWa || rawWa || '',
+                creatorName: authorObj?.name || authorUsername || '',
+                videoId: video.id,
+                productName: video.product.name || 'Ver mi Tienda',
+              });
+              return;
+            }
             if (primaryChat === 'both' && tgUrl && waUrl) {
               setShowMultiChatModal(true);
             } else if (primaryChat === 'telegram' && tgUrl) {
@@ -614,18 +632,28 @@ function VideoCard({
               <button
                 type="button"
                 onClick={handleProductClick}
-                className="inline-flex items-center gap-2 px-3 py-1.5 rounded-full bg-gradient-to-r from-[#ffb800] via-[#ffa000] to-[#ff8800] text-black font-extrabold text-xs shadow-[0_4px_16px_rgba(255,184,0,0.55)] border border-amber-200 backdrop-blur-md active:scale-95 hover:brightness-110 transition-all cursor-pointer group"
+                className="inline-flex items-center gap-2 px-3 py-1.5 rounded-full bg-gradient-to-r from-[#ffb800] via-[#ffa000] to-[#ff8800] text-black font-extrabold text-xs shadow-[0_4px_18px_rgba(255,184,0,0.6)] border border-amber-200 backdrop-blur-md active:scale-95 hover:brightness-110 transition-all cursor-pointer group"
               >
                 <div className="w-5 h-5 rounded-full bg-black/20 flex items-center justify-center shrink-0">
-                  <ShoppingBag size={12} className="stroke-[2.6] text-black" />
+                  {isVitrinaAction ? (
+                    <Store size={12} className="stroke-[2.6] text-black" />
+                  ) : (
+                    <ShoppingBag size={12} className="stroke-[2.6] text-black" />
+                  )}
                 </div>
-                <span className="truncate max-w-[130px] font-black">{video.product.name}</span>
+                <span className="truncate max-w-[140px] font-black">
+                  {video.product.name || 'Ver mi Tienda'}
+                </span>
                 {Boolean(video.product.price) && (
                   <span className="bg-black/85 text-[#ffb800] px-1.5 py-0.5 rounded-full text-[10px] font-mono font-bold">
                     {formatCOP(video.product.price)}
                   </span>
                 )}
-                {primaryChat === 'telegram' && cleanTg ? (
+                {isVitrinaAction ? (
+                  <span className="text-[10px] bg-black/90 text-[#ffb800] px-2 py-0.5 rounded-full font-extrabold border border-amber-300/40 flex items-center gap-1 shadow-sm">
+                    <span>Ir a Tienda 🏪</span>
+                  </span>
+                ) : primaryChat === 'telegram' && cleanTg ? (
                   <span className="text-[10px] bg-sky-900/90 text-sky-200 px-1.5 py-0.5 rounded-full font-bold border border-sky-400/40 flex items-center gap-0.5 shadow-sm">
                     <Send size={10} className="stroke-[2.5]" />
                     <span>Pedir ✈️</span>
@@ -974,6 +1002,8 @@ export default React.memo(VideoCard, (prevProps, nextProps) => {
     prevProps.video.product?.price === nextProps.video.product?.price &&
     prevProps.video.product?.telegram === nextProps.video.product?.telegram &&
     prevProps.video.product?.primaryChat === nextProps.video.product?.primaryChat &&
+    prevProps.video.product?.actionType === nextProps.video.product?.actionType &&
+    prevProps.video.product?.vitrinaStoreId === nextProps.video.product?.vitrinaStoreId &&
     prevProps.currentUserId === nextProps.currentUserId
   );
 });

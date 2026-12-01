@@ -63,6 +63,40 @@ export function subscribeVideos(onVideosUpdate, onError) {
 }
 
 /**
+ * Actualiza los campos editables de un video en Firestore (incluyendo botón comercial Vitrina)
+ */
+export async function updateFirestoreVideo(videoId, updatedVideo) {
+  if (!isFirebaseConfigured || !db || !videoId || !updatedVideo) return;
+  try {
+    const videoRef = doc(db, COLLECTION_NAME, videoId);
+    const payload = {
+      description: updatedVideo.description || '',
+      tags: Array.isArray(updatedVideo.tags) ? updatedVideo.tags : [],
+      category: updatedVideo.category || 'General',
+      location: updatedVideo.location || 'Toda Colombia',
+      visibility: updatedVideo.visibility || 'public',
+      isHidden: Boolean(updatedVideo.isHidden),
+      isPinned: Boolean(updatedVideo.isPinned),
+      product: updatedVideo.product || null,
+      primaryChat: updatedVideo.product?.primaryChat || updatedVideo.primaryChat || 'vitrina',
+      updatedAt: serverTimestamp(),
+    };
+    if (
+      updatedVideo.thumbnail &&
+      typeof updatedVideo.thumbnail === 'string' &&
+      updatedVideo.thumbnail.length < 750000
+    ) {
+      payload.thumbnail = updatedVideo.thumbnail;
+      payload.cover = updatedVideo.cover || updatedVideo.thumbnail;
+    }
+    await updateDoc(videoRef, payload);
+    console.log('✅ Video actualizado en Firestore:', videoId);
+  } catch (error) {
+    console.warn('Error al actualizar video en Firestore:', error);
+  }
+}
+
+/**
  * Elimina físicamente un video de Firestore
  */
 export async function deleteFirestoreVideo(videoId) {
