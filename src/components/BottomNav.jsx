@@ -1,5 +1,5 @@
 import React from 'react';
-import { Home, ShoppingBag, User } from 'lucide-react';
+import { Play, ShoppingBag, User } from 'lucide-react';
 
 export default function BottomNav({ activeTab, onSelectTab }) {
   return (
@@ -8,30 +8,34 @@ export default function BottomNav({ activeTab, onSelectTab }) {
         ? 'bg-gradient-to-t from-black/60 via-black/20 to-transparent backdrop-blur-xs shadow-[0_-10px_25px_rgba(0,0,0,0.4)]'
         : 'bg-[#090c13]/85 backdrop-blur-md shadow-[0_-10px_30px_rgba(0,0,0,0.7)]'
     }`}>
-      {/* 1. Inicio */}
+      {/* 1. Spot Play (Feed de Videos) */}
       <button
         onClick={() => onSelectTab('feed')}
         className="flex flex-col items-center justify-center flex-1 py-1 transition-all active:scale-90 group focus:outline-none cursor-pointer"
-        title="Inicio"
+        title="Spot Play"
       >
-        <Home
+        <Play
           size={23}
-          strokeWidth={activeTab === 'feed' ? 2.6 : 1.8}
+          fill="none"
+          strokeWidth={activeTab === 'feed' ? 2.6 : 2}
           className={`transition-all duration-200 ${
             activeTab === 'feed'
-              ? 'text-white scale-105 drop-shadow-sm'
-              : 'text-zinc-500 group-hover:text-zinc-300'
+              ? 'text-[#ffb800] scale-110 filter drop-shadow-[0_0_8px_rgba(255,184,0,0.55)]'
+              : 'text-white/85 group-hover:text-white'
           }`}
         />
         <span
-          className={`text-[10px] transition-colors mt-0.5 ${
-            activeTab === 'feed' ? 'text-white font-extrabold' : 'text-zinc-500 group-hover:text-zinc-400 font-medium'
+          className={`text-[10px] transition-colors mt-0.5 whitespace-nowrap ${
+            activeTab === 'feed'
+              ? 'font-black drop-shadow-[0_0_6px_rgba(255,184,0,0.4)]'
+              : 'font-medium text-white/80 group-hover:text-white'
           }`}
         >
-          Inicio
+          <span className={activeTab === 'feed' ? 'text-white' : ''}>Spot</span>{' '}
+          <span className={activeTab === 'feed' ? 'text-[#ffb800]' : 'text-white/85 group-hover:text-amber-300'}>Play</span>
         </span>
         {activeTab === 'feed' ? (
-          <span className="w-1.5 h-1.5 rounded-full bg-white mt-0.5 opacity-90 animate-in fade-in zoom-in duration-200 shadow-[0_0_6px_rgba(255,255,255,0.7)]" />
+          <span className="w-1.5 h-1.5 rounded-full bg-[#ffb800] mt-0.5 opacity-95 animate-in fade-in zoom-in duration-200 shadow-[0_0_8px_rgba(255,184,0,0.8)]" />
         ) : (
           <span className="w-1.5 h-1.5 mt-0.5 opacity-0" />
         )}
@@ -83,22 +87,24 @@ export default function BottomNav({ activeTab, onSelectTab }) {
       >
         <User
           size={23}
-          strokeWidth={activeTab === 'profile' ? 2.6 : 1.8}
+          strokeWidth={activeTab === 'profile' ? 2.6 : 2}
           className={`transition-all duration-200 ${
             activeTab === 'profile'
-              ? 'text-white scale-105 drop-shadow-sm'
-              : 'text-zinc-500 group-hover:text-zinc-300'
+              ? 'text-[#ffb800] scale-110 filter drop-shadow-[0_0_8px_rgba(255,184,0,0.55)]'
+              : 'text-white/85 group-hover:text-white'
           }`}
         />
         <span
           className={`text-[10px] transition-colors mt-0.5 ${
-            activeTab === 'profile' ? 'text-white font-extrabold' : 'text-zinc-500 group-hover:text-zinc-400 font-medium'
+            activeTab === 'profile'
+              ? 'text-[#ffb800] font-black drop-shadow-[0_0_6px_rgba(255,184,0,0.4)]'
+              : 'text-white/80 group-hover:text-white font-medium'
           }`}
         >
           Perfil
         </span>
         {activeTab === 'profile' ? (
-          <span className="w-1.5 h-1.5 rounded-full bg-white mt-0.5 opacity-90 animate-in fade-in zoom-in duration-200 shadow-[0_0_6px_rgba(255,255,255,0.7)]" />
+          <span className="w-1.5 h-1.5 rounded-full bg-[#ffb800] mt-0.5 opacity-95 animate-in fade-in zoom-in duration-200 shadow-[0_0_8px_rgba(255,184,0,0.8)]" />
         ) : (
           <span className="w-1.5 h-1.5 mt-0.5 opacity-0" />
         )}
