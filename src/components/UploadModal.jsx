@@ -873,6 +873,20 @@ export default function UploadModal({
             </div>
           )}
 
+          {/* 🛡️ Declaración de Autoría y Normas UGC (Google Play Safe Harbor) */}
+          <p className="text-[10px] text-zinc-400 text-center leading-snug px-1">
+            Al publicar declaras que eres autor o tienes permiso sobre este video/audio y aceptas las{' '}
+            <a
+              href="/privacidad.html"
+              target="_blank"
+              rel="noopener noreferrer"
+              className="text-amber-300 underline hover:text-amber-200"
+            >
+              Normas y Derechos de Autor
+            </a>{' '}
+            de Spot Play (prohibido contenido con copyright ajeno).
+          </p>
+
           {/* Submit button */}
           <button
             type="submit"
