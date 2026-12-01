@@ -1,4 +1,4 @@
-// Configuración y Reglas Maestras de la Plataforma (SpotPlay)
+// Configuración y Reglas Maestras de la Plataforma (Spot Play)
 
 const SETTINGS_STORAGE_KEY = 'videospot_admin_settings_v1';
 const COUPONS_STORAGE_KEY = 'videospot_coupons_v1';
@@ -6,17 +6,10 @@ const LEGACY_SETTINGS_KEY = 'toktik_admin_settings_1986_v1';
 const LEGACY_COUPONS_KEY = 'toktik_coupons_1986_v1';
 
 export const DEFAULT_PLATFORM_SETTINGS = {
-  modelType: 'VITRINA_DESCENTRALIZADA', // Modelo Idéntico a VitrinaSpot
-  giftMarginRate: 0.40, // Margen de economía virtual en directos
-  verifiedStoreMonthlyFeeCOP: 39000, // Suscripción mensual de Tienda Verificada Vitrina ($39.000 COP)
-  adMinDailyBudgetCOP: 15000, // Presupuesto de pauta publicitaria diaria ($15.000 COP)
+  modelType: 'VITRINA_DESCENTRALIZADA',
+  verifiedStoreMonthlyFeeCOP: 39000,
   allowGuestPurchases: true,
   autoApproveVerifiedCreators: false,
-  // ⏱️ Reglas de Tiempo y Rendimiento de Directos LIVE (Anti-Fantasmas & Protección de Red)
-  maxLiveDurationMinutes: 45, // 45 minutos estándar por sesión (0 = Ilimitado)
-  warnBeforeEndMinutes: 5, // Alerta previa 5 minutos antes del cierre
-  inactivityTimeoutMinutes: 10, // Cierre automático tras 10 min sin actividad o 0 interacción
-  exemptVerifiedCreators: true, // Creadores verificados tienen pase libre sin corte forzado
 };
 
 export const INITIAL_COUPONS = [

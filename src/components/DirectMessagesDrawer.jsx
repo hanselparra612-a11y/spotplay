@@ -235,14 +235,10 @@ export default function DirectMessagesDrawer({
         const q = cleanText.toLowerCase();
         let reply = '¡Hola! Gracias por comunicarte con el Soporte Oficial de Spot Play. Nuestro equipo y sistema están activos para asistirte.';
         
-        if (q.includes('monetiz') || q.includes('ganar') || q.includes('plata') || q.includes('dinero') || q.includes('regalo')) {
-          reply = '💰 En Spot Play puedes monetizar mediante Regalos Virtuales patrocinados por Google AdMob que tus seguidores te envían en tus videos y transmisiones LIVE.';
-        } else if (q.includes('vitrina') || q.includes('producto') || q.includes('tienda') || q.includes('vender') || q.includes('negocio')) {
+        if (q.includes('vitrina') || q.includes('producto') || q.includes('tienda') || q.includes('vender') || q.includes('negocio')) {
           reply = '🛍️ En Vitrina Spot puedes publicar tus productos o servicios gratis. Los clientes se contactan directo a tu WhatsApp o Telegram.';
-        } else if (q.includes('live') || q.includes('en vivo') || q.includes('transmitir') || q.includes('transmisi')) {
-          reply = '🔴 Para emitir en vivo, toca el botón central "+" en el menú inferior y selecciona "Emitir En Vivo". ¡Podrás recibir regalos virtuales en tiempo real!';
-        } else if (q.includes('spotcoins') || q.includes('coins') || q.includes('moneda') || q.includes('billetera')) {
-          reply = '🪙 Tus SpotCoins se gestionan desde tu Perfil > Billetera. Puedes obtener más viendo anuncios de Google AdMob o recargando paquetes.';
+        } else if (q.includes('video') || q.includes('subir') || q.includes('publicar')) {
+          reply = '🎬 Para publicar un video corto, toca el botón "Crear" en la esquina superior derecha o el botón central "+" en el menú inferior.';
         } else if (q.includes('difusion') || q.includes('comunicado') || q.includes('todos') || q.includes('comunidad')) {
           reply = '📢 Para emitir un comunicado masivo a toda la comunidad, puedes presionar el botón "Activar Difusión" arriba de este chat o usar la pestaña Difusión en el Panel Maestro.';
         } else if (q.includes('hola') || q.includes('buenas')) {
@@ -268,9 +264,7 @@ export default function DirectMessagesDrawer({
       setIsTyping(false);
       let replyText = '¡Totalmente de acuerdo! Gracias por ser parte de la comunidad de Spot Play 🙌✨';
       
-      if (cleanText.toLowerCase().includes('en vivo') || cleanText.toLowerCase().includes('live')) {
-        replyText = '¡Sí! Estaré haciendo un En Vivo exclusivo esta semana. ¡Atento a las notificaciones! 🔴';
-      } else if (cleanText.toLowerCase().includes('hola')) {
+      if (cleanText.toLowerCase().includes('hola')) {
         replyText = '¡Hola! ¿Cómo estás? Me alegra verte por aquí en Spot Play ✨';
       }
 

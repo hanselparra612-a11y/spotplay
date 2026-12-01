@@ -9,10 +9,8 @@ import {
   Check,
   Volume2,
   VolumeX,
-  Gift,
   ArrowRight,
   Sparkles,
-  Flame,
   Edit3,
   MoreVertical,
   Flag,
@@ -39,16 +37,12 @@ function VideoCard({
   onOpenShare,
   onOpenAudioDetail,
   onOpenCreatorProfile,
-  onOpenGifts,
-  onOpenPromote,
   onOpenDirectChat,
   currentUserId,
   currentUser,
   onEditVideo,
   onOpenMyProfile,
   onOpenReport,
-  activeLiveMap = {},
-  onOpenLiveViewer,
 }) {
   const authorObj = video.author || {};
   const isViewerOwner = Boolean(
@@ -117,34 +111,6 @@ function VideoCard({
     video.author?.isFollowing || authorObj.isFollowing || effectiveAuthorObj.isFollowing
   );
 
-  // 🔴 Detección en tiempo real de si el creador está transmitiendo en vivo
-  const authorLiveStream = Boolean(
-    activeLiveMap && (
-      (authorObj.id && activeLiveMap[String(authorObj.id)]) ||
-      (authorUsername && activeLiveMap[authorUsername.toLowerCase()]) ||
-      (isOwnerVideo && (
-        activeLiveMap['user-1794726360816'] ||
-        activeLiveMap['me'] ||
-        activeLiveMap['spot play'] ||
-        activeLiveMap['@spot play'] ||
-        activeLiveMap['spotplay'] ||
-        activeLiveMap['leonardo']
-      ))
-    )
-  );
-
-  const liveStreamData = authorLiveStream
-    ? (
-      (authorObj.id && activeLiveMap[String(authorObj.id)]) ||
-      (authorUsername && activeLiveMap[authorUsername.toLowerCase()]) ||
-      activeLiveMap['user-1794726360816'] ||
-      activeLiveMap['me'] ||
-      activeLiveMap['spot play'] ||
-      activeLiveMap['@spot play'] ||
-      activeLiveMap['spotplay'] ||
-      activeLiveMap['leonardo']
-    )
-    : null;
   const musicObj = video.music || { title: 'Sonido Original - Spot Play', author: 'Spot Play' };
   const videoRef = useRef(null);
   const [isPlaying, setIsPlaying] = useState(false);
@@ -598,15 +564,11 @@ function VideoCard({
 
       {/* Bottom Video Info (Con ancho completo y libre de solapamientos) */}
       <div className="video-bottom-info absolute bottom-[calc(max(106px,calc(env(safe-area-inset-bottom,12px)+92px)))] left-3.5 right-4 z-20 pointer-events-none text-left will-change-[opacity,transform] origin-bottom-left">
-        {/* Creator Handle + Promoted Tag + Live Tag */}
+        {/* Creator Handle */}
         <div className="flex items-center gap-1.5 mb-1.5 pointer-events-auto">
           <span
             onClick={(e) => {
               e.stopPropagation();
-              if (authorLiveStream && liveStreamData && onOpenLiveViewer && !isOwnVideo) {
-                onOpenLiveViewer(liveStreamData);
-                return;
-              }
               if (isOwnVideo) {
                 if (onOpenMyProfile) onOpenMyProfile();
               } else {
@@ -622,29 +584,7 @@ function VideoCard({
               ✓
             </span>
           )}
-          {authorLiveStream && (
-            <button
-              onClick={(e) => {
-                e.stopPropagation();
-                if (liveStreamData && onOpenLiveViewer) {
-                  onOpenLiveViewer(liveStreamData);
-                }
-              }}
-              className="ml-1 px-2 py-0.5 rounded-full bg-gradient-to-r from-red-600 via-pink-600 to-amber-500 text-white text-[9px] font-black uppercase tracking-wider flex items-center gap-1 shadow-[0_0_10px_rgba(239,68,68,0.8)] animate-pulse cursor-pointer pointer-events-auto"
-            >
-              <span className="w-1.5 h-1.5 rounded-full bg-white animate-ping" />
-              <span>EN VIVO</span>
-            </button>
-          )}
         </div>
-
-        {/* 🔥 BADGE DE VIDEO PROMOCIONADO / ANUNCIO IN-FEED */}
-        {video.isPromoted && (
-          <div className="mb-2 inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-amber-400/20 border border-amber-400/60 text-amber-300 text-[10px] font-black backdrop-blur-sm shadow-md pointer-events-auto">
-            <Flame size={11} className="fill-amber-400 text-amber-400 animate-pulse" />
-            <span>Patrocinado · {video.promotedCta || 'Destacado 🚀'}</span>
-          </div>
-        )}
 
         {/* 🛍️ CÁPSULA COMERCIAL DE PRODUCTO (VIDEO COMMERCE ESTILO TIKTOK SHOP) */}
         {video.product && (() => {
@@ -742,27 +682,19 @@ function VideoCard({
 
       {/* 🚀 BOTONES DE ACCIÓN FLOTANTES DIRECTOS (Subidos al lado izquierdo superior, alineados con el botón de apagar sonido) */}
       <div className="video-side-actions absolute top-[max(86px,calc(env(safe-area-inset-top,14px)+68px))] left-3 z-20 flex flex-col items-center gap-3 select-none pointer-events-auto will-change-[opacity,transform] origin-top-left">
-        {/* Author Avatar & Live Status */}
+        {/* Author Avatar */}
         <div className="relative">
           <div
             onClick={(e) => {
               e.stopPropagation();
-              if (authorLiveStream && liveStreamData && onOpenLiveViewer && !isOwnVideo) {
-                onOpenLiveViewer(liveStreamData);
-                return;
-              }
               if (isOwnVideo) {
                 if (onOpenMyProfile) onOpenMyProfile();
               } else {
                 onOpenCreatorProfile(effectiveAuthorObj);
               }
             }}
-            className={`cursor-pointer transition-transform hover:scale-105 active:scale-95 ${
-              authorLiveStream
-                ? 'p-[2px] rounded-full bg-gradient-to-tr from-red-600 via-pink-600 to-amber-500 shadow-[0_0_16px_rgba(239,68,68,0.85)] animate-pulse'
-                : ''
-            }`}
-            title={authorLiveStream ? '🔴 ¡En Vivo! Toca para ver' : authorUsername}
+            className="cursor-pointer transition-transform hover:scale-105 active:scale-95"
+            title={authorUsername}
           >
             <img
               src={authorAvatar}
@@ -772,30 +704,14 @@ function VideoCard({
                 e.currentTarget.src = isOwnerAvatar ? (CURRENT_USER?.avatar || '/icon-512.png') : '/icon-512.png';
               }}
               className={`w-10 h-10 rounded-full border-2 object-cover shadow-lg ${
-                authorLiveStream
-                  ? 'border-white'
-                  : isOwnVideo
+                isOwnVideo
                   ? 'border-[#ffb800]'
                   : 'border-[#ffb800]/80 shadow-[0_0_8px_rgba(255,184,0,0.35)]'
               }`}
             />
           </div>
 
-          {authorLiveStream ? (
-            <button
-              onClick={(e) => {
-                e.stopPropagation();
-                if (liveStreamData && onOpenLiveViewer) {
-                  onOpenLiveViewer(liveStreamData);
-                }
-              }}
-              className="absolute -bottom-2 left-1/2 -translate-x-1/2 px-1.5 py-0.2 rounded-full bg-gradient-to-r from-red-600 to-pink-600 text-white font-black text-[8px] uppercase tracking-wider border border-white/60 shadow-[0_0_10px_rgba(239,68,68,0.9)] animate-pulse flex items-center gap-0.5 cursor-pointer whitespace-nowrap active:scale-90"
-              title="🔴 Toca para unirte al LIVE"
-            >
-              <span className="w-1 h-1 rounded-full bg-white animate-ping" />
-              <span>LIVE</span>
-            </button>
-          ) : !isOwnVideo ? (
+          {!isOwnVideo ? (
             <button
               onClick={(e) => {
                 e.stopPropagation();
@@ -859,29 +775,6 @@ function VideoCard({
                 ? video.comments.reduce((acc, curr) => acc + 1 + (curr.replies?.length || 0), 0)
                 : (video.stats?.comments || 0)
             )}
-          </span>
-        </div>
-
-        {/* 🎁 VIRTUAL GIFTS BUTTON (Activo Rojo/Rosa al Enviar Regalo) */}
-        <div className="flex flex-col items-center">
-          <button
-            onClick={(e) => {
-              e.stopPropagation();
-              onOpenGifts(effectiveAuthorObj);
-            }}
-            className="w-8 h-8 flex items-center justify-center transition-transform active:scale-75 relative text-white hover:text-white/80"
-          >
-            <Gift
-              size={23}
-              className={`drop-shadow-[0_1px_3px_rgba(0,0,0,0.8)] transition-all duration-300 stroke-[2.2] ${
-                video.hasUserGifted
-                  ? 'text-[#FE2C55] fill-[#FE2C55] scale-110 drop-shadow-[0_0_12px_rgba(254,44,85,0.85)]'
-                  : 'text-white hover:text-white/80'
-              }`}
-            />
-          </button>
-          <span className={`text-[10px] font-bold drop-shadow-[0_1px_2px_rgba(0,0,0,0.9)] ${video.hasUserGifted ? 'text-[#FE2C55]' : 'text-white'}`}>
-            {formatNumber(video.stats?.giftsCount || 0)}
           </span>
         </div>
 
@@ -1081,7 +974,6 @@ export default React.memo(VideoCard, (prevProps, nextProps) => {
     prevProps.video.product?.price === nextProps.video.product?.price &&
     prevProps.video.product?.telegram === nextProps.video.product?.telegram &&
     prevProps.video.product?.primaryChat === nextProps.video.product?.primaryChat &&
-    prevProps.currentUserId === nextProps.currentUserId &&
-    prevProps.activeLiveMap === nextProps.activeLiveMap
+    prevProps.currentUserId === nextProps.currentUserId
   );
 });

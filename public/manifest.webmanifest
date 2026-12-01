@@ -1,8 +1,8 @@
 {
   "id": "/",
-  "name": "SpotPlay - Videos Cortos, En Vivos & Entretenimiento",
+  "name": "SpotPlay - Videos Cortos, Talento & Entretenimiento",
   "short_name": "SpotPlay",
-  "description": "Plataforma de videos cortos, transmisiones en vivo y entretenimiento.",
+  "description": "Plataforma de videos cortos, entretenimiento y vitrina comercial.",
   "start_url": "/",
   "scope": "/",
   "display": "standalone",

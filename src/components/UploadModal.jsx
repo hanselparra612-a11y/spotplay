@@ -1,6 +1,6 @@
 import React, { useState, useRef, useEffect } from 'react';
 import { useVirtualKeyboard } from '../hooks/useVirtualKeyboard';
-import { X, UploadCloud, Film, Music, Hash, Check, Camera, ShoppingBag, Gift, Sparkles, Volume2, VolumeX, Store, Search, TrendingUp, DollarSign, CheckCircle2, ArrowLeft, ArrowRight, Play, RefreshCw, Image as ImageIcon } from 'lucide-react';
+import { X, UploadCloud, Film, Music, Hash, Check, Camera, ShoppingBag, Sparkles, Volume2, VolumeX, Store, Search, TrendingUp, DollarSign, CheckCircle2, ArrowLeft, ArrowRight, Play, RefreshCw, Image as ImageIcon } from 'lucide-react';
 import { uploadVideoToFirebase } from '../firebase/videoService';
 import { isFirebaseConfigured } from '../firebase/config';
 import { formatCOP, normalizeWhatsAppNumber, normalizeTelegramUser } from '../utils/format';
@@ -66,7 +66,6 @@ export default function UploadModal({
   const [musicTitle, setMusicTitle] = useState(
     initialSound ? `${initialSound.title}` : 'Sonido original - Mi Perfil'
   );
-  const [enableGifts, setEnableGifts] = useState(true);
 
   // 🛍️ Video Commerce Fields
   const [isCommercialVideo, setIsCommercialVideo] = useState(false);
@@ -217,7 +216,6 @@ export default function UploadModal({
         },
         description: caption || '¡Mi nuevo video en Spot Play! 🚀🎬',
         tags: tags.split(',').map((t) => t.trim().replace(/^#/, '')).filter(Boolean),
-        enableGifts,
         product: isCommercialVideo && productName.trim() ? {
           id: 'prod-' + Date.now(),
           name: productName.trim(),
@@ -288,7 +286,7 @@ export default function UploadModal({
           cover: clientThumbnail || thumbPath,
           ...videoMeta,
           isUserUploaded: true,
-          stats: { likes: 0, comments: 0, bookmarks: 0, shares: 0, giftsCount: 0 },
+          stats: { likes: 0, comments: 0, bookmarks: 0, shares: 0 },
           isLiked: false,
           isBookmarked: false,
           comments: [],
@@ -365,9 +363,9 @@ export default function UploadModal({
                   <span className="w-2 h-2 rounded-full bg-emerald-400 animate-pulse" />
                   Video Publicado en Spot Play
                 </span>
-                <h3 className="text-lg font-black text-white tracking-tight pt-0.5">¡Tu contenido ya está en vivo!</h3>
+                <h3 className="text-lg font-black text-white tracking-tight pt-0.5">¡Tu contenido ya está publicado!</h3>
                 <p className="text-[11px] text-zinc-300 max-w-[280px] mx-auto leading-relaxed">
-                  Ya está circulando en el feed <strong>Para Ti</strong> recibiendo vistas, likes y regalos virtuales.
+                  Ya está circulando en el feed <strong>Para Ti</strong> recibiendo vistas, likes y comentarios.
                 </p>
               </div>
             </div>
@@ -412,20 +410,6 @@ export default function UploadModal({
                       </p>
                     )}
                   </div>
-                </div>
-
-                {/* Banner de Monetización con Regalos Virtuales */}
-                <div className="p-2.5 rounded-xl bg-gradient-to-r from-pink-500/10 via-purple-500/10 to-amber-500/10 border border-pink-500/20 flex items-center justify-between text-[11px]">
-                  <div className="flex items-center gap-2">
-                    <span className="text-base">🎁</span>
-                    <div>
-                      <span className="font-extrabold text-white text-[10px] block leading-tight">Regalos SpotCoins Activos</span>
-                      <span className="text-[9px] text-zinc-400">Los espectadores pueden enviarte monedas</span>
-                    </div>
-                  </div>
-                  <span className="px-2 py-0.5 rounded-full bg-emerald-500/20 text-emerald-300 font-black text-[9px] border border-emerald-400/30">
-                    ✓ Monetizando
-                  </span>
                 </div>
               </div>
             )}
@@ -710,7 +694,7 @@ export default function UploadModal({
             />
             {/* Quick Hashtag Chips */}
             <div className="flex items-center gap-1.5 flex-wrap pt-0.5">
-              {['#colombia', '#spotplay', '#parati', '#viral', '#musica', '#live', '#entretenimiento'].map((tag) => (
+              {['#colombia', '#spotplay', '#parati', '#viral', '#musica', '#entretenimiento'].map((tag) => (
                 <button
                   key={tag}
                   type="button"
@@ -727,35 +711,6 @@ export default function UploadModal({
                 </button>
               ))}
             </div>
-          </div>
-
-          {/* 🎁 Tarjeta de Regalos Virtuales SpotCoins */}
-          <div className="p-3.5 rounded-2xl bg-gradient-to-r from-[#171a26] to-[#12141d] border border-[#ffb800]/30 shadow-lg flex items-center justify-between">
-            <div className="flex items-center gap-3">
-              <div className="w-10 h-10 rounded-2xl bg-gradient-to-tr from-[#ffb800]/20 to-[#ffa000]/10 border border-[#ffb800]/40 flex items-center justify-center text-xl shrink-0 shadow-sm">
-                🎁
-              </div>
-              <div>
-                <p className="text-xs font-bold text-white flex items-center gap-1.5">
-                  Permitir Regalos Virtuales
-                  <span className="text-[9px] font-black uppercase tracking-wider px-2 py-0.5 rounded-full bg-[#ffb800]/20 text-[#ffb800] border border-[#ffb800]/40">
-                    SpotCoins
-                  </span>
-                </p>
-                <p className="text-[10px] text-zinc-400 mt-0.5">
-                  Tus seguidores podrán enviarte monedas que se abonan directo a tu billetera
-                </p>
-              </div>
-            </div>
-            <label className="relative inline-flex items-center cursor-pointer shrink-0 ml-2">
-              <input
-                type="checkbox"
-                checked={enableGifts}
-                onChange={(e) => setEnableGifts(e.target.checked)}
-                className="sr-only peer"
-              />
-              <div className="w-11 h-6 bg-zinc-800 peer-focus:outline-none rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-zinc-300 after:border after:rounded-full after:h-5 after:w-5 after:transition-all peer-checked:bg-gradient-to-r peer-checked:from-[#ffb800] peer-checked:to-[#ffa000]"></div>
-            </label>
           </div>
 
           {/* 🛍️ Módulo de Video Commerce: Vincular Producto a la Vitrina / WhatsApp */}

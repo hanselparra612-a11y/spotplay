@@ -107,8 +107,8 @@ export default function AuthModal({ isOpen, onClose, onAuthSuccess, initialRegis
             </h3>
             <p className="text-[11px] text-zinc-400 mt-0.5">
               {isRegisterMode
-                ? 'Sube videos, haz transmisiones en vivo y gana regalos virtuales'
-                : 'Ingresa a tu cuenta para ver tu perfil y billetera'}
+                ? 'Sube videos cortos, descubre talento y conecta con creadores'
+                : 'Ingresa a tu cuenta para ver tu perfil y tus favoritos'}
             </p>
           </div>
 

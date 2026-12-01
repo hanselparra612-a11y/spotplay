@@ -157,7 +157,6 @@ export async function uploadVideoToFirebase(file, videoMeta, onProgress) {
       comments: 0,
       bookmarks: 0,
       shares: 0,
-      giftsCount: 0,
     },
     comments: [],
     createdAt: serverTimestamp(),

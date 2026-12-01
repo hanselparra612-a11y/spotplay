@@ -7,15 +7,12 @@ import {
   Edit3,
   Share2,
   Play,
-  Wallet,
   ArrowRight,
   LogOut,
   LogIn,
   Shield,
   Crown,
   Sparkles,
-  Flame,
-  Gift,
   UserCheck,
   UserPlus,
   CheckCircle2,
@@ -138,7 +135,6 @@ export default function ProfileView({
   likedVideos = [],
   onSelectVideo,
   onOpenEditProfile,
-  onOpenWallet,
   onOpenAuth,
   onLogout,
   onOpenAdmin,
@@ -153,7 +149,6 @@ export default function ProfileView({
   onToggleFollow,
   onOpenCreatorProfile,
   onEditVideo,
-  onOpenPromote,
   onOpenInbox,
   onOpenVitrina,
 }) {
@@ -183,7 +178,7 @@ export default function ProfileView({
     }, 2500);
   };
 
-  const TABS = ['videos', 'bookmarks', 'likes', 'gifts'];
+  const TABS = ['videos', 'bookmarks', 'likes'];
   const profileContainerRef = useRef(null);
   const touchStartXRef = useRef(null);
   const touchStartYRef = useRef(null);
@@ -257,13 +252,7 @@ export default function ProfileView({
       ? userVideos
       : activeTab === 'bookmarks'
       ? bookmarkedVideos
-      : activeTab === 'likes'
-      ? likedVideos
-      : [];
-
-  const receivedGifts = currentUser?.receivedGifts || [];
-  const totalGiftsCount = receivedGifts.length;
-  const totalReceivedCoins = receivedGifts.reduce((acc, g) => acc + (g.coins || 0), 0);
+      : likedVideos;
 
   // 📈 Contador General Dinámico en Modo Real: Suma real de todos los Me gusta recibidos en los videos publicados
   const userPublishedLikes = userVideos.reduce(
@@ -420,29 +409,6 @@ export default function ProfileView({
         </div>
       </div>
 
-      {/* 💰 BILLETERA DE CREADOR Y MONETIZACIÓN BANNER */}
-      <div
-        onClick={onOpenWallet}
-        className="w-full max-w-xs mb-2 p-3 rounded-2xl bg-gradient-to-r from-emerald-950/70 via-zinc-900 to-amber-950/40 border border-emerald-500/40 flex items-center justify-between cursor-pointer active:scale-98 transition-all shadow-lg hover:border-emerald-400"
-      >
-        <div className="flex items-center gap-2.5">
-          <div className="w-10 h-10 rounded-xl bg-emerald-500/20 text-emerald-400 flex items-center justify-center">
-            <Wallet size={20} />
-          </div>
-          <div>
-            <p className="text-[10px] uppercase font-bold text-amber-400">Tu Billetera SpotPlay</p>
-            <p className="text-sm font-black text-white flex items-center gap-1.5">
-              <span>{typeof currentUser.wallet?.coins === 'number' ? currentUser.wallet.coins : 0} SpotCoins</span>
-              <span className="text-[10px] text-zinc-400 font-normal">disponibles</span>
-            </p>
-          </div>
-        </div>
-        <div className="flex items-center gap-1 text-amber-400 text-xs font-bold">
-          <span>Ver Saldo</span>
-          <ArrowRight size={14} />
-        </div>
-      </div>
-
       {/* 🛍️ MI VITRINA COMERCIAL (INTEGRACIÓN ECOSISTEMA VITRINASPOT) */}
       <div
         onClick={onOpenVitrina}
@@ -557,7 +523,7 @@ export default function ProfileView({
         <button
           type="button"
           onClick={() => {
-            setSlideDirection(activeTab === 'gifts' ? 'left' : 'right');
+            setSlideDirection('right');
             setActiveTab('likes');
           }}
           className={`flex-1 py-2.5 flex items-center justify-center gap-1.5 transition-all text-xs font-bold cursor-pointer relative ${
@@ -578,32 +544,6 @@ export default function ProfileView({
             <div className="absolute bottom-0 left-2 right-2 h-0.5 bg-[#FE2C55] rounded-full shadow-[0_0_8px_rgba(254,44,85,0.8)]" />
           )}
         </button>
-
-        {/* Tab 4: Regalos recibidos (Regalo) */}
-        <button
-          type="button"
-          onClick={() => {
-            setSlideDirection('right');
-            setActiveTab('gifts');
-          }}
-          className={`flex-1 py-2.5 flex items-center justify-center gap-1.5 transition-all text-xs font-bold cursor-pointer relative ${
-            activeTab === 'gifts' ? 'text-[#FE2C55]' : 'text-zinc-500 hover:text-zinc-300'
-          }`}
-          title="Regalos recibidos (Desliza para cambiar)"
-        >
-          <Gift size={16} className={activeTab === 'gifts' ? 'text-[#FE2C55]' : ''} />
-          <span className="hidden sm:inline">Regalos</span>
-          <span className={`text-[10px] font-black px-1.5 py-0.5 rounded-full leading-none transition-colors ${
-            activeTab === 'gifts'
-              ? 'bg-[#FE2C55] text-white shadow-sm'
-              : 'bg-white/10 text-zinc-400'
-          }`}>
-            {totalGiftsCount}
-          </span>
-          {activeTab === 'gifts' && (
-            <div className="absolute bottom-0 left-2 right-2 h-0.5 bg-[#FE2C55] rounded-full shadow-[0_0_8px_rgba(254,44,85,0.8)]" />
-          )}
-        </button>
       </div>
 
       {/* Contenedor del contenido con animación de deslizamiento (Slide Transition) */}
@@ -613,87 +553,7 @@ export default function ProfileView({
           slideDirection === 'right' ? 'animate-in slide-in-from-right-3' : 'animate-in slide-in-from-left-3'
         } duration-200`}
       >
-        {activeTab === 'gifts' ? (
-        <div className="w-full space-y-3">
-          {/* Header Resumen de Regalos */}
-          <div className="p-4 rounded-2xl bg-gradient-to-tr from-pink-950/40 via-[#181a24] to-[#121316] border border-pink-500/30 flex items-center justify-between shadow-lg">
-            <div>
-              <div className="flex items-center gap-1.5 text-pink-400 text-xs font-bold mb-1">
-                <Gift size={15} />
-                <span>Monetización de Regalos en Feed</span>
-              </div>
-              <h2 className="text-xl font-black text-white flex items-center gap-1.5">
-                <span>{totalReceivedCoins}</span>
-                <span className="text-xs text-amber-400 font-bold">SpotCoins</span>
-              </h2>
-              <p className="text-[10px] text-zinc-400 mt-0.5">
-                {totalGiftsCount} regalo(s) de seguidores patrocinados por Google AdMob
-              </p>
-            </div>
-            <button
-              onClick={onOpenWallet}
-              className="px-3.5 py-2 bg-gradient-to-r from-amber-400 to-[#ffb800] hover:brightness-110 text-black font-extrabold text-xs rounded-xl shadow-md active:scale-95 transition-all flex items-center gap-1.5 cursor-pointer"
-            >
-              <Wallet size={13} />
-              <span>Ver Billetera</span>
-            </button>
-          </div>
-
-          {/* Lista detallada de regalos */}
-          {receivedGifts.length === 0 ? (
-            <div className="text-center py-10 px-4">
-              <div className="w-14 h-14 rounded-full bg-pink-500/10 text-pink-400 flex items-center justify-center mx-auto mb-3">
-                <Gift size={28} />
-              </div>
-              <h3 className="text-sm font-bold text-white mb-1">Aún no has recibido regalos</h3>
-              <p className="text-xs text-zinc-400 max-w-xs mx-auto leading-relaxed">
-                Cuando tus seguidores toquen el botón de regalo 🎁 en tus videos, aquí verás quién te los envió y cuántas SpotCoins recibiste.
-              </p>
-            </div>
-          ) : (
-            <div className="space-y-2">
-              <span className="text-[11px] uppercase font-bold text-zinc-400 tracking-wider block mb-1">
-                Historial de Regalos Recibidos ({receivedGifts.length})
-              </span>
-              {receivedGifts.map((rg) => (
-                <div
-                  key={rg.id}
-                  className="p-3 rounded-2xl bg-white/5 border border-white/5 hover:border-pink-500/30 transition-all flex items-center justify-between"
-                >
-                  <div className="flex items-center gap-3">
-                    {/* Emoji animado del regalo */}
-                    <div className="w-11 h-11 rounded-2xl bg-pink-500/15 border border-pink-500/30 flex items-center justify-center text-2xl shadow-inner shrink-0">
-                      <span>{rg.emoji}</span>
-                    </div>
-                    <div className="min-w-0">
-                      <div className="flex items-center gap-1.5">
-                        <span className="font-bold text-white text-xs">{rg.giftName}</span>
-                        <span className="text-[9px] text-amber-400 bg-amber-400/10 px-1.5 py-0.2 rounded-full font-bold">
-                          {rg.coins} SpotCoins
-                        </span>
-                      </div>
-                      <p className="text-[11px] text-zinc-300 mt-0.5 truncate max-w-[170px]">
-                        Enviado por <strong className="text-white">@{rg.senderUsername}</strong>
-                      </p>
-                      <p className="text-[10px] text-zinc-500 mt-0.5 truncate max-w-[170px]">
-                        🎬 {rg.videoTitle} • {rg.date}
-                      </p>
-                    </div>
-                  </div>
-
-                  <div className="text-right shrink-0">
-                    <span className="font-mono font-black text-amber-400 text-xs">
-                      +{rg.coins} 🪙
-                    </span>
-                    <span className="block text-[9px] text-emerald-400 font-bold">Acreditado</span>
-                  </div>
-                </div>
-              ))}
-            </div>
-          )}
-        </div>
-      ) : (
-        /* Video Grid (Videos, Favoritos, Likes) */
+        {/* Video Grid (Videos, Favoritos, Likes) */}
         <div className="w-full grid grid-cols-3 gap-1">
           {currentList.length > 0 ? (
             currentList.map((vid) => (
@@ -728,39 +588,12 @@ export default function ProfileView({
                   </div>
                 )}
 
-                {/* Badge de Regalos recibidos en este video (Mis Videos) */}
-                {activeTab === 'videos' && vid.stats?.giftsCount > 0 && (
-                  <div
-                    className="absolute top-1.5 right-1.5 bg-black/75 backdrop-blur-xs text-[#FE2C55] px-1.5 py-0.5 rounded-md flex items-center gap-0.5 text-[9px] font-black border border-pink-500/30 z-20 shadow"
-                    title={`${vid.stats.giftsCount} regalos recibidos`}
-                  >
-                    <Gift size={9} className="fill-[#FE2C55]" />
-                    <span>{formatNumber(vid.stats.giftsCount)}</span>
-                  </div>
-                )}
-
-                {/* Fila Inferior: Contador de Vistas (Izquierda) + Botón Impulsar (Derecha) */}
+                {/* Fila Inferior: Contador de Vistas */}
                 <div className="absolute bottom-1 left-1 right-1 flex items-center justify-between z-10 pointer-events-none gap-0.5">
                   <div className="flex items-center gap-0.5 text-[9.5px] text-white font-medium drop-shadow pointer-events-auto shrink-0">
                     <Play size={9} className="fill-white" />
                     <span>{formatNumber(typeof vid.stats?.views === 'number' ? vid.stats.views : (typeof vid.views === 'number' ? vid.views : 0))}</span>
                   </div>
-
-                  {/* Botón Promocionar / Impulsar con SpotCoins (Solo en tus videos) */}
-                  {activeTab === 'videos' && onOpenPromote && (
-                    <button
-                      type="button"
-                      onClick={(e) => {
-                        e.stopPropagation();
-                        onOpenPromote(vid);
-                      }}
-                      className="pointer-events-auto px-1.5 py-0.5 rounded bg-gradient-to-r from-amber-400 to-[#ffb800] text-black font-black text-[8.5px] flex items-center gap-0.5 shadow-md active:scale-90 transition-all hover:brightness-110 cursor-pointer border border-amber-300/40 shrink-0"
-                      title="Impulsar visibilidad de este video con SpotCoins"
-                    >
-                      <Flame size={9} className="fill-black stroke-black" />
-                      <span>{vid.isPromoted ? 'En Pauta' : 'Impulsar'}</span>
-                    </button>
-                  )}
 
                   {activeTab === 'bookmarks' && (
                     <span className="text-[8.5px] text-amber-300/90 truncate max-w-[50px] drop-shadow pointer-events-auto">
@@ -804,7 +637,6 @@ export default function ProfileView({
             </div>
           )}
         </div>
-      )}
       </div>
 
       {/* 📱 MENÚ DESPLEGABLE DEL PERFIL (SLIDE BOTTOM SHEET TIKTOK STYLE) */}
@@ -860,34 +692,12 @@ export default function ProfileView({
                     </div>
                     <div className="text-left">
                       <span className="text-xs font-black text-white block">Crear Perfil / Registrarse</span>
-                      <span className="text-[10px] text-[#ffb800] font-bold">Crea tu @usuario y gana 50 SpotCoins</span>
+                      <span className="text-[10px] text-[#ffb800] font-bold">Crea tu @usuario y comparte tus videos</span>
                     </div>
                   </div>
                   <ChevronRight size={16} className="text-[#ffb800] group-hover:translate-x-0.5 transition-all" />
                 </button>
               )}
-
-              {/* 1. Billetera */}
-              <button
-                onClick={() => {
-                  setIsMenuDrawerOpen(false);
-                  if (onOpenWallet) onOpenWallet();
-                }}
-                className="w-full p-3 rounded-2xl bg-white/5 hover:bg-white/10 border border-white/5 flex items-center justify-between transition-all cursor-pointer group active:scale-98"
-              >
-                <div className="flex items-center gap-3">
-                  <div className="w-9 h-9 rounded-xl bg-emerald-500/20 text-emerald-400 flex items-center justify-center">
-                    <Wallet size={18} />
-                  </div>
-                  <div className="text-left">
-                    <span className="text-xs font-bold text-white block">Tu Billetera SpotPlay</span>
-                    <span className="text-[10px] text-amber-400 font-semibold">
-                      {typeof currentUser.wallet?.coins === 'number' ? currentUser.wallet.coins : 0} SpotCoins Disponibles
-                    </span>
-                  </div>
-                </div>
-                <ChevronRight size={16} className="text-zinc-500 group-hover:text-white group-hover:translate-x-0.5 transition-all" />
-              </button>
 
               {/* 2. Panel Maestro Administrador (SOLO VISIBLE SI EL DUEÑO ESTÁ AUTENTICADO) */}
               {isMasterAdminAuthenticated && (

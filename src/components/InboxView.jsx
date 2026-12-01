@@ -1,7 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import { 
   Heart, UserPlus, MessageCircle, Sparkles, Send, 
-  MessageSquare, ShoppingBag, CheckCheck, ChevronRight, Search, Gift, Bell, Radio
+  MessageSquare, ShoppingBag, CheckCheck, ChevronRight, Search, Bell, Radio
 } from 'lucide-react';
 import { loadPersistedBroadcasts } from '../utils/storage';
 
@@ -47,7 +47,7 @@ export default function InboxView({ onOpenChat }) {
       },
       lastMessage: latestBroadcast
         ? `📢 ${latestBroadcast.title}: ${latestBroadcast.message}`
-        : '🎉 ¡Bienvenido a Spot Play! Tu perfil de creador oficial está listo para monetizar con regalos virtuales.',
+        : '🎉 ¡Bienvenido a Spot Play! Comparte tus mejores videos cortos y conecta con la comunidad.',
       time: latestBroadcast ? latestBroadcast.timestamp : 'Hoy',
       unread: latestBroadcast ? 1 : 0,
       isOnline: true,
@@ -71,17 +71,8 @@ export default function InboxView({ onOpenChat }) {
       type: 'system',
       icon: Sparkles,
       iconColor: 'text-amber-400 bg-amber-500/10',
-      title: '¡Recibiste 50 SpotCoins de bienvenida en tu billetera!',
+      title: '¡Bienvenido a Spot Play! Sube tu primer video corto y explora la Vitrina comercial.',
       time: 'Hoy',
-      user: activeChats[0].user,
-    },
-    {
-      id: 1,
-      type: 'gift',
-      icon: Gift,
-      iconColor: 'text-[#FE2C55] bg-pink-500/10',
-      title: '¡Tu función de Regalos Virtuales está activa en tus videos!',
-      time: 'Hace un momento',
       user: activeChats[0].user,
     },
   ];

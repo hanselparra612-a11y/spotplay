@@ -1,5 +1,5 @@
 import React, { useState, useEffect } from 'react';
-import { ArrowLeft, UserPlus, Check, MessageSquare, Share2, Play, Edit3, Flag, Flame } from 'lucide-react';
+import { ArrowLeft, UserPlus, Check, MessageSquare, Share2, Play, Edit3, Flag } from 'lucide-react';
 import { formatNumber } from '../utils/format';
 import { resolveMediaUrl } from '../utils/apiUrl';
 import { extractVideoThumbnail } from '../utils/thumbnailUtils';
@@ -108,10 +108,7 @@ export default function CreatorProfileView({
   currentUser,
   onOpenMyProfile,
   onEditVideo,
-  onOpenPromote,
   onOpenReport,
-  activeLiveMap = {},
-  onOpenLiveViewer,
 }) {
   if (!creator) return null;
 
@@ -148,49 +145,11 @@ export default function CreatorProfileView({
   );
   const totalCreatorLikes = creatorPublishedLikes;
 
-  // Base de seguidores y seguidos calculada en vivo en Modo Real
+  // Base de seguidores y seguidos calculada en Modo Real
   const followersCount = typeof creator.followersCount === 'number'
     ? creator.followersCount
     : (parseInt(creator.followersCount, 10) || (creator.isFollowing ? 1 : 0));
   const followingCount = typeof creator.followingCount === 'number' ? creator.followingCount : 0;
-
-  // 🔴 Detección si este perfil está transmitiendo en vivo actualmente
-  const isThisCreatorLeonardo =
-    creator.id === 'user-1794726360816' ||
-    creator.id === 'me' ||
-    creator.username?.toLowerCase() === 'spot play' ||
-    creator.username?.toLowerCase() === 'spotplay' ||
-    creator.username?.toLowerCase() === 'leonardo';
-
-  const isCreatorLive = Boolean(
-    activeLiveMap && (
-      (creator.id && activeLiveMap[String(creator.id)]) ||
-      (creator.username && activeLiveMap[creator.username.toLowerCase()]) ||
-      (creator.username && activeLiveMap[creator.username.toLowerCase().replace(/\s+/g, '')]) ||
-      (isThisCreatorLeonardo && (
-        activeLiveMap['user-1794726360816'] ||
-        activeLiveMap['me'] ||
-        activeLiveMap['spot play'] ||
-        activeLiveMap['@spot play'] ||
-        activeLiveMap['spotplay'] ||
-        activeLiveMap['leonardo']
-      ))
-    )
-  );
-
-  const liveStreamData = isCreatorLive
-    ? (
-      (creator.id && activeLiveMap[String(creator.id)]) ||
-      (creator.username && activeLiveMap[creator.username.toLowerCase()]) ||
-      (creator.username && activeLiveMap[creator.username.toLowerCase().replace(/\s+/g, '')]) ||
-      activeLiveMap['user-1794726360816'] ||
-      activeLiveMap['me'] ||
-      activeLiveMap['spot play'] ||
-      activeLiveMap['@spot play'] ||
-      activeLiveMap['spotplay'] ||
-      activeLiveMap['leonardo']
-    )
-    : null;
 
   return (
     <div className="absolute inset-0 z-40 bg-[#121316] overflow-y-auto overscroll-y-contain touch-pan-y no-scrollbar flex flex-col animate-in slide-in-from-right duration-200 text-white pb-20 select-none">
@@ -231,65 +190,24 @@ export default function CreatorProfileView({
       {/* Creator Info */}
       <div className="pt-5 px-4 flex flex-col items-center text-center">
         <div className="relative mb-3">
-          <div
-            onClick={() => {
-              if (isCreatorLive && onOpenLiveViewer) {
-                onOpenLiveViewer(liveStreamData || creator);
-              }
-            }}
-            className={
-              isCreatorLive
-                ? 'p-1 rounded-full bg-gradient-to-tr from-red-600 via-pink-600 to-amber-500 shadow-[0_0_25px_rgba(239,68,68,0.85)] animate-pulse cursor-pointer'
-                : ''
-            }
-            title={isCreatorLive ? '🔴 ¡En Vivo! Toca para ver' : creator.name}
-          >
+          <div title={creator.name}>
             <img
               src={resolveMediaUrl(creator.avatar)}
               alt={creator.name}
               className={`w-24 h-24 rounded-full object-cover border-2 shadow-xl ${
-                isCreatorLive
-                  ? 'border-white'
-                  : isOwn
-                  ? 'border-amber-400'
-                  : 'border-white/20'
+                isOwn ? 'border-amber-400' : 'border-white/20'
               }`}
             />
           </div>
-          {isCreatorLive ? (
-            <button
-              onClick={() => {
-                if (onOpenLiveViewer) {
-                  onOpenLiveViewer(liveStreamData || creator);
-                }
-              }}
-              className="absolute -bottom-2 left-1/2 -translate-x-1/2 px-2.5 py-0.5 rounded-full bg-gradient-to-r from-red-600 to-pink-600 text-white text-[10px] font-black uppercase tracking-wider border-2 border-black shadow-lg animate-pulse flex items-center gap-1 cursor-pointer active:scale-95"
-            >
-              <span className="w-1.5 h-1.5 rounded-full bg-white animate-ping" />
-              <span>LIVE</span>
-            </button>
-          ) : (
-            creator.isVerified && (
-              <span className="absolute bottom-0 right-1 w-5 h-5 rounded-full bg-cyan-400 text-black flex items-center justify-center text-xs font-black ring-2 ring-[#121316]">
-                ✓
-              </span>
-            )
+          {creator.isVerified && (
+            <span className="absolute bottom-0 right-1 w-5 h-5 rounded-full bg-cyan-400 text-black flex items-center justify-center text-xs font-black ring-2 ring-[#121316]">
+              ✓
+            </span>
           )}
         </div>
 
         <h1 className="text-base font-bold text-white mb-0.5">{creator.name || creator.username}</h1>
         <p className="text-xs text-zinc-400 mb-3">@{creator.username}</p>
-
-        {/* 🔴 Botón destacado para unirse al LIVE si el creador está transmitiendo */}
-        {isCreatorLive && (
-          <button
-            onClick={() => onOpenLiveViewer && onOpenLiveViewer(liveStreamData || creator)}
-            className="w-full max-w-xs mb-3 py-2.5 px-4 rounded-2xl bg-gradient-to-r from-red-600 via-pink-600 to-amber-500 text-white font-black text-xs uppercase tracking-wider flex items-center justify-center gap-2 shadow-[0_0_20px_rgba(239,68,68,0.7)] animate-pulse cursor-pointer active:scale-95 border border-white/20"
-          >
-            <span className="w-2 h-2 rounded-full bg-white animate-ping" />
-            <span>🔴 Ver Transmisión en Vivo Ahora</span>
-          </button>
-        )}
 
         {/* Stats */}
         <div className="flex items-center justify-center gap-6 mb-4">
@@ -397,28 +315,12 @@ export default function CreatorProfileView({
                 </button>
               )}
 
-              {/* Fila Inferior: Contador de Vistas (Izquierda) + Botón Impulsar (Derecha) */}
+              {/* Fila Inferior: Contador de Vistas */}
               <div className="absolute bottom-1 left-1 right-1 flex items-center justify-between z-10 pointer-events-none gap-0.5">
                 <div className="flex items-center gap-0.5 text-[9.5px] text-white font-medium drop-shadow pointer-events-auto shrink-0">
                   <Play size={9} className="fill-white" />
                   <span>{formatNumber(typeof video.stats?.views === 'number' ? video.stats.views : (typeof video.views === 'number' ? video.views : 0))}</span>
                 </div>
-
-                {/* Botón Promocionar / Impulsar con SpotCoins */}
-                {isOwn && onOpenPromote && (
-                  <button
-                    type="button"
-                    onClick={(e) => {
-                      e.stopPropagation();
-                      onOpenPromote(video);
-                    }}
-                    className="pointer-events-auto px-1.5 py-0.5 rounded bg-gradient-to-r from-amber-400 to-[#ffb800] text-black text-[8.5px] font-black border border-amber-300/40 flex items-center gap-0.5 shadow-md active:scale-90 hover:brightness-110 cursor-pointer shrink-0"
-                    title="Impulsar visibilidad de este video con SpotCoins"
-                  >
-                    <Flame size={9} className="fill-black stroke-black" />
-                    <span>{video.isPromoted ? 'En Pauta' : 'Impulsar'}</span>
-                  </button>
-                )}
               </div>
             </div>
           ))}

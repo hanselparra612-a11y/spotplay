@@ -1,7 +1,7 @@
 import React, { useState } from 'react';
 import { 
   X, Copy, Check, MessageCircle, Send, Download, 
-  Share2, Sparkles, CheckCircle2, QrCode, Flag, EyeOff, Flame
+  Share2, Sparkles, CheckCircle2, QrCode, Flag, EyeOff
 } from 'lucide-react';
 
 export default function ShareModal({ 
@@ -12,7 +12,6 @@ export default function ShareModal({
   onOpenReport, 
   onHideVideo, 
   onOpenShareApp,
-  onOpenPromote,
   currentUserId,
   currentUser
 }) {
@@ -260,37 +259,6 @@ export default function ShareModal({
             <X size={16} />
           </button>
         </div>
-
-        {/* Banner para Impulsar este video con SpotCoins (Solo en videos propios) */}
-        {isOwnVideo && onOpenPromote && (
-          <button
-            onClick={() => {
-              onClose();
-              onOpenPromote(video);
-            }}
-            className="w-full p-2.5 rounded-2xl bg-gradient-to-r from-amber-500/25 via-zinc-800 to-amber-500/15 border border-amber-400/50 flex items-center justify-between text-left hover:brightness-110 active:scale-98 transition-all cursor-pointer shadow-md mb-1"
-          >
-            <div className="flex items-center gap-2.5">
-              <div className="w-8 h-8 rounded-xl bg-gradient-to-tr from-[#ffe28a] via-[#ffb800] to-[#d97706] flex items-center justify-center shrink-0 shadow-sm text-black">
-                <Flame size={17} className="fill-black stroke-black" />
-              </div>
-              <div>
-                <p className="text-xs font-black text-amber-300 flex items-center gap-1.5">
-                  <span>Impulsar este video</span>
-                  {video.isPromoted && (
-                    <span className="text-[9px] bg-amber-400/20 text-amber-300 px-1.5 py-0.2 rounded font-bold border border-amber-400/30">
-                      Pautado
-                    </span>
-                  )}
-                </p>
-                <p className="text-[10px] text-zinc-400">Pauta con SpotCoins para salir de #1 en el feed</p>
-              </div>
-            </div>
-            <span className="text-[10px] bg-gradient-to-r from-[#ffb800] to-[#d97706] text-black font-black px-2.5 py-1 rounded-full shrink-0 shadow-sm">
-              🔥 Impulsar
-            </span>
-          </button>
-        )}
 
         {/* Banner para Compartir la App SpotPlay Completa */}
         {onOpenShareApp && (

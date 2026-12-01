@@ -9,18 +9,10 @@ export const GUEST_USER = {
   name: 'Invitado',
   username: 'invitado',
   avatar: 'https://images.unsplash.com/photo-1535713875002-d1d0cf377fde?w=200&auto=format&fit=crop&q=80',
-  bio: 'Modo invitado. ¡Crea tu cuenta para subir videos y ganar SpotCoins!',
+  bio: 'Modo invitado. ¡Crea tu cuenta para subir videos, comentar y seguir creadores!',
   followingCount: 0,
   followersCount: '0',
   likesCount: '0',
-  coins: 0,
-  wallet: {
-    coins: 0,
-    totalGiftsReceivedCoins: 0,
-    adMobRewardsWatched: 0,
-    transactions: [],
-  },
-  receivedGifts: [],
 };
 
 // Purga forzada de caché para eliminar perfiles/videos de prueba antiguos y limpiar likes automáticos residuales
@@ -337,7 +329,6 @@ export function loadPersistedVideos() {
 
       const isBookmarked = bookmarkedIds.has(v.id);
       const isLiked = likedIds.has(v.id);
-      const hasUserGifted = Boolean(v.hasUserGifted);
 
       // 👁️ Vistas reales persistidas
       const persistedViews = typeof viewsMap[v.id] === 'number' ? viewsMap[v.id] : 0;
@@ -353,9 +344,6 @@ export function loadPersistedVideos() {
 
       const rawShares = typeof v.stats?.shares === 'number' ? v.stats.shares : 0;
       const cleanShares = rawShares > 99 ? 0 : rawShares;
-
-      const rawGifts = typeof v.stats?.giftsCount === 'number' ? v.stats.giftsCount : 0;
-      const cleanGifts = rawGifts > 99 ? (hasUserGifted ? 1 : 0) : rawGifts;
 
       // Saneamiento de autor a Modo Real con persistencia de seguidos
       const isOwnerVid = Boolean(
@@ -401,7 +389,6 @@ export function loadPersistedVideos() {
         author: cleanAuthor,
         isBookmarked,
         isLiked,
-        hasUserGifted,
         stats: {
           ...v.stats,
           views: cleanViews,
@@ -409,7 +396,6 @@ export function loadPersistedVideos() {
           comments: realCommentsCount,
           bookmarks: cleanBookmarks,
           shares: cleanShares,
-          giftsCount: cleanGifts,
         },
         comments: realCommentsList,
         tags: Array.isArray(v.tags) ? v.tags.map((t) => (t === 'videospot' ? 'spotplay' : t)) : v.tags,
@@ -485,40 +471,6 @@ export function loadPersistedUser() {
       }
     }
 
-    const rawTransactions =
-      parsed.wallet?.transactions && parsed.wallet.transactions.length > 0
-        ? parsed.wallet.transactions
-        : CURRENT_USER.wallet.transactions;
-
-    // Limpieza estricta de campos COP obsoletos y unificación 100% en SpotCoins
-    const cleanCoins = (typeof parsed.wallet?.coins === 'number' && !isNaN(parsed.wallet.coins))
-      ? parsed.wallet.coins
-      : ((typeof parsed.coins === 'number' && !isNaN(parsed.coins)) ? parsed.coins : 0);
-
-    const cleanReceivedGifts = Array.isArray(parsed.receivedGifts)
-      ? parsed.receivedGifts.filter(
-          (g) => !['rg-lion-1', 'rg-1', 'rg-live-1', 'rg-2', 'rg-3'].includes(g.id)
-        )
-      : [];
-
-    const giftsSum = cleanReceivedGifts.reduce((sum, g) => sum + (Number(g.coins) || 0), 0);
-
-    const cleanWallet = {
-      coins: cleanCoins,
-      totalGiftsReceivedCoins: giftsSum,
-      adMobRewardsWatched:
-        typeof parsed.wallet?.adMobRewardsWatched === 'number'
-          ? parsed.wallet.adMobRewardsWatched
-          : 0,
-      transactions: (rawTransactions || []).filter(
-        (tx) => !['tx-1', 'tx-2', 'tx-3', 'tx-4', 'tx-5'].includes(tx.id)
-      ).map((tx) => ({
-        ...tx,
-        coins: tx.coins || (tx.amount ? Math.round(tx.amount / 50) : 5),
-        subtitle: typeof tx.subtitle === 'string' ? tx.subtitle.replace(/VideoSpot/gi, 'Spot Play').replace(/SpotPlay/gi, 'Spot Play') : tx.subtitle,
-      })),
-    };
-
     const isRealAvatar = parsed.avatar && typeof parsed.avatar === 'string' && (parsed.avatar.startsWith('data:image') || parsed.avatar.startsWith('http'));
     const cleanFollowers = typeof parsed.followersCount === 'number' ? parsed.followersCount : 0;
     const cleanFollowing = typeof parsed.followingCount === 'number' ? parsed.followingCount : 0;
@@ -538,9 +490,11 @@ export function loadPersistedUser() {
       ? CURRENT_USER.avatar
       : (isRealAvatar ? parsed.avatar : (isLeonardo ? CURRENT_USER.avatar : GUEST_USER.avatar));
 
+    const { coins, wallet, receivedGifts, ...restParsed } = parsed;
+
     return {
       ...(isLeonardo ? CURRENT_USER : GUEST_USER),
-      ...parsed,
+      ...restParsed,
       id: cleanId,
       name: cleanName,
       username: cleanUsername,
@@ -549,10 +503,7 @@ export function loadPersistedUser() {
       baseLikesCount: 0,
       likesCount: cleanLikes,
       avatar: finalAvatar,
-      bio: typeof parsed.bio === 'string' ? parsed.bio.replace(/VideoSpot/gi, 'Spot Play').replace(/SpotPlay/gi, 'Spot Play') : (isLeonardo ? CURRENT_USER.bio : GUEST_USER.bio),
-      coins: cleanCoins,
-      wallet: cleanWallet,
-      receivedGifts: cleanReceivedGifts,
+      bio: typeof parsed.bio === 'string' && !parsed.bio.toLowerCase().includes('modo invitado') ? parsed.bio.replace(/VideoSpot/gi, 'Spot Play').replace(/SpotPlay/gi, 'Spot Play') : (isLeonardo ? CURRENT_USER.bio : GUEST_USER.bio),
     };
   } catch (err) {
     return GUEST_USER;

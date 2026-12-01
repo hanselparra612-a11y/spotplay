@@ -11,17 +11,12 @@ import AudioDetailModal from './components/AudioDetailModal';
 import CreatorProfileView from './components/CreatorProfileView';
 import EditProfileModal from './components/EditProfileModal';
 import EditVideoModal from './components/EditVideoModal';
-import AdMobRewardedModal from './components/AdMobRewardedModal';
 import { initializeAdMob } from './services/admobService';
 import DirectMessagesDrawer from './components/DirectMessagesDrawer';
-import GiftsDrawer from './components/GiftsDrawer';
-import CreatorWalletModal from './components/CreatorWalletModal';
-import PromoteVideoModal from './components/PromoteVideoModal';
 import AuthModal from './components/AuthModal';
 import ProfileView from './components/ProfileView';
 import ExploreView from './components/ExploreView';
 import InboxView from './components/InboxView';
-import StoriesBar from './components/StoriesBar';
 import CreateMenuModal from './components/CreateMenuModal';
 import MasterPinModal from './components/MasterPinModal';
 import PwaInstallBanner from './components/PwaInstallBanner';
@@ -30,10 +25,7 @@ import ReportModal from './components/ReportModal';
 // 🚀 Módulos pesados en Code-Splitting asíncrono (React.lazy) para acelerar 3x el inicio de Spot Play
 const CameraRecorder = lazy(() => import('./components/CameraRecorder'));
 const VitrinaView = lazy(() => import('./components/VitrinaView'));
-const LiveStreamModal = lazy(() => import('./components/LiveStreamModal'));
-const LiveViewerModal = lazy(() => import('./components/LiveViewerModal'));
 const AdminMasterDashboard = lazy(() => import('./components/AdminMasterDashboard'));
-import { subscribeActiveLiveStreams, endLiveStream } from './firebase/liveStreamService';
 import { SEED_CREATORS_MAP, CURRENT_USER } from './data/mockVideos';
 import { getApiUrl } from './utils/apiUrl';
 import {
@@ -223,92 +215,11 @@ export default function App() {
   const [showFirebaseModal, setShowFirebaseModal] = useState(false);
   const ownerProfileRef = useRef(null);
 
-  // 💰 Monetization Modals State
-  const [activeGiftsCreator, setActiveGiftsCreator] = useState(null);
-  const [activePromoteVideo, setActivePromoteVideo] = useState(null);
-  const [isWalletOpen, setIsWalletOpen] = useState(false);
   const [isAuthOpen, setIsAuthOpen] = useState(false);
   const [authInitialRegister, setAuthInitialRegister] = useState(true);
-  const [screenGiftAnimation, setScreenGiftAnimation] = useState(null);
-  const [isStoriesOpen, setIsStoriesOpen] = useState(false);
   const [isCreateMenuOpen, setIsCreateMenuOpen] = useState(false);
-  const [isLiveStudioOpen, setIsLiveStudioOpen] = useState(false);
-  // 🔴 Transmisiones en vivo activas en la comunidad
-  const [activeLiveStreams, setActiveLiveStreams] = useState([]);
-  const [activeWatchingLive, setActiveWatchingLive] = useState(null);
-
-  const activeLiveMap = useMemo(() => {
-    const map = {};
-    (activeLiveStreams || []).forEach((live) => {
-      if (live.hostId) map[String(live.hostId)] = live;
-      if (live.id) map[String(live.id)] = live;
-      if (live.hostUsername) {
-        const u = live.hostUsername.toLowerCase();
-        map[u] = live;
-        map['@' + u] = live;
-        map[u.replace(/\s+/g, '')] = live;
-        map['@' + u.replace(/\s+/g, '')] = live;
-      }
-      if (
-        live.hostId === 'user-1794726360816' ||
-        live.hostId === 'me' ||
-        live.hostUsername?.toLowerCase() === 'spot play' ||
-        live.hostUsername?.toLowerCase() === 'spotplay' ||
-        live.hostUsername?.toLowerCase() === 'leonardo'
-      ) {
-        map['user-1794726360816'] = live;
-        map['me'] = live;
-        map['spot play'] = live;
-        map['@spot play'] = live;
-        map['spotplay'] = live;
-        map['@spotplay'] = live;
-        map['leonardo'] = live;
-        map['@leonardo'] = live;
-      }
-    });
-    return map;
-  }, [activeLiveStreams]);
-
-  const handleOpenLiveViewer = useCallback((liveOrCreator) => {
-    if (!liveOrCreator) return;
-
-    // 🔇 Silenciar y pausar inmediatamente todos los videos del feed al abrir el Live
-    if (containerRef.current) {
-      try {
-        const feedVideos = containerRef.current.querySelectorAll('video');
-        feedVideos.forEach((vid) => {
-          try {
-            vid.pause();
-            vid.muted = true;
-            vid.volume = 0;
-          } catch (e) {}
-        });
-      } catch (e) {}
-    }
-
-    let target = liveOrCreator;
-    if (typeof liveOrCreator === 'string') {
-      const cleanKey = liveOrCreator.toLowerCase();
-      target = activeLiveMap[cleanKey] || activeLiveMap[cleanKey.replace(/\s+/g, '')] || activeLiveMap[liveOrCreator];
-    } else if (liveOrCreator.id && !liveOrCreator.status) {
-      const u = liveOrCreator.username ? liveOrCreator.username.toLowerCase() : '';
-      target =
-        activeLiveMap[String(liveOrCreator.id)] ||
-        (u && (activeLiveMap[u] || activeLiveMap[u.replace(/\s+/g, '')])) ||
-        (activeLiveStreams && activeLiveStreams.length > 0 ? activeLiveStreams[0] : null);
-    }
-    // Si target no tiene status pero hay transmisiones activas, asegurar abrir la activa
-    if ((!target || !target.status) && activeLiveStreams && activeLiveStreams.length > 0) {
-      target = activeLiveStreams[0];
-    }
-    if (target) {
-      setActiveWatchingLive(target);
-      setIsStoriesOpen(false);
-    }
-  }, [activeLiveMap, activeLiveStreams]);
   const [isShareAppModalOpen, setIsShareAppModalOpen] = useState(false);
   const [isAdminOpen, setIsAdminOpen] = useState(false);
-  const [isAdMobRewardedOpen, setIsAdMobRewardedOpen] = useState(false);
   // 🔐 Seguridad Maestro (Solo Dueño)
   const [isMasterAdminAuthenticated, setIsMasterAdminAuthenticated] = useState(() => {
     try {
@@ -845,20 +756,6 @@ export default function App() {
 
     return () => {
       if (typeof unsubDeleted === 'function') unsubDeleted();
-    };
-  }, []);
-
-  // 📡 Escuchar en tiempo real transmisiones en vivo (LIVE) activas en toda la app
-  useEffect(() => {
-    // 🧹 Al abrir la app el usuario NO está transmitiendo: borrar cualquier LIVE suyo que quedó colgado
-    const myHostId = currentUser?.id || 'user-1794726360816';
-    endLiveStream(myHostId).catch(() => {});
-
-    const unsubLive = subscribeActiveLiveStreams((lives) => {
-      setActiveLiveStreams(lives || []);
-    });
-    return () => {
-      if (typeof unsubLive === 'function') unsubLive();
     };
   }, []);
 
@@ -1825,309 +1722,6 @@ export default function App() {
     }, 12000);
   };
 
-  // 🎁 Handle Send Virtual Gift (Monetización en Video & Acreditación de SpotCoins de Seguidores)
-  const handleSendGift = ({ gift, creator }) => {
-    const currentVid = displayedVideos[activeVideoIndex];
-    const isMyVideo =
-      creator.id === currentUser.id ||
-      creator.username === currentUser.username ||
-      currentVid?.author?.id === currentUser.id ||
-      currentVid?.author?.username === currentUser.username ||
-      currentUser.id === 'me' ||
-      currentUser.username === 'nuevo_creador' ||
-      creator.username === 'sofia_creative';
-
-    // 1. Deducir monedas si envía o acreditar SpotCoins si recibe regalos en su video
-    setCurrentUser((prev) => {
-      const currentCoins = typeof prev.wallet?.coins === 'number'
-        ? prev.wallet.coins
-        : (typeof prev.coins === 'number' ? prev.coins : 0);
-      const currentTransactions = prev.wallet?.transactions || [];
-      const currentReceivedGifts = prev.receivedGifts || [];
-
-      let updatedUser;
-      if (isMyVideo) {
-        // 🎉 Si es mi propio video, ¡sumar las SpotCoins del regalo recibido a mi billetera!
-        const creditedCoins = currentCoins + gift.coins;
-        const newGiftRecord = {
-          id: `rg-${Date.now()}`,
-          giftId: gift.id,
-          giftName: gift.name,
-          emoji: gift.emoji,
-          coins: gift.coins,
-          senderName: prev.name,
-          senderUsername: prev.username,
-          senderAvatar: prev.avatar,
-          videoTitle: currentVid ? (currentVid.description?.slice(0, 32) || 'Tu video') : 'Tu video',
-          videoId: currentVid?.id,
-          date: 'Hace un momento',
-        };
-
-        const newTx = {
-          id: `tx-gift-${Date.now()}`,
-          type: 'VIDEO_GIFT',
-          title: `Regalo en Video: ${gift.emoji} ${gift.name}`,
-          subtitle: `En tu video • @${prev.username}`,
-          coins: gift.coins,
-          status: 'COMPLETED',
-          date: 'Hoy',
-          icon: 'gift',
-        };
-
-        updatedUser = {
-          ...prev,
-          coins: creditedCoins,
-          wallet: {
-            ...prev.wallet,
-            coins: creditedCoins,
-            totalGiftsReceivedCoins: (prev.wallet?.totalGiftsReceivedCoins || 0) + gift.coins,
-            transactions: [newTx, ...currentTransactions],
-          },
-          receivedGifts: [newGiftRecord, ...currentReceivedGifts],
-        };
-      } else {
-        // 📤 Si envía regalo a otro creador, descontar monedas
-        const remainingCoins = Math.max(0, currentCoins - gift.coins);
-        const sendTx = {
-          id: `tx-gift-sent-${Date.now()}`,
-          type: 'GIFT_SENT',
-          title: `Regalo enviado: ${gift.emoji} ${gift.name}`,
-          subtitle: `A @${creator.username || 'creador'}`,
-          coins: -gift.coins,
-          status: 'COMPLETED',
-          date: 'Hoy',
-          icon: 'gift',
-        };
-
-        updatedUser = {
-          ...prev,
-          coins: remainingCoins,
-          wallet: {
-            ...prev.wallet,
-            coins: remainingCoins,
-            transactions: [sendTx, ...currentTransactions],
-          },
-        };
-      }
-
-      savePersistedUser(updatedUser);
-      return updatedUser;
-    });
-
-    // 2. Trigger visual celebration animation on screen
-    setScreenGiftAnimation({
-      emoji: gift.emoji,
-      name: gift.name,
-      creatorName: creator.username,
-    });
-    setTimeout(() => {
-      setScreenGiftAnimation(null);
-    }, 2500);
-
-    // 3. Update target video stats & set active gifted state
-    if (currentVid) {
-      setVideos((prev) =>
-        prev.map((v) =>
-          v.id === currentVid.id
-            ? {
-                ...v,
-                hasUserGifted: true,
-                stats: {
-                  ...v.stats,
-                  giftsCount: (v.stats?.giftsCount || 0) + 1,
-                },
-              }
-            : v
-        )
-      );
-    }
-  };
-
-  // 🪙 Handle Recharge Coins (Con persistencia y registro de transacción)
-  const handleRechargeCoins = (coinsAdded, title = 'Recarga de SpotCoins') => {
-    setCurrentUser((prev) => {
-      const currentTransactions = prev.wallet?.transactions || [];
-      const newTx = {
-        id: `tx-recharge-${Date.now()}`,
-        type: 'COIN_RECHARGE',
-        title: title,
-        subtitle: `Acreditado a tu cuenta • @${prev.username}`,
-        coins: coinsAdded,
-        status: 'COMPLETED',
-        date: 'Hoy',
-        icon: 'coins',
-      };
-
-      const updated = {
-        ...prev,
-        wallet: {
-          ...prev.wallet,
-          coins: (typeof prev.wallet?.coins === 'number' ? prev.wallet.coins : 0) + coinsAdded,
-          transactions: [newTx, ...currentTransactions],
-        },
-      };
-      savePersistedUser(updated);
-      return updated;
-    });
-  };
-
-
-  // 🔥 Handle Video Promotion (In-Feed Ads con cobro real, paquetes y segmentación)
-  const handlePromoteSuccess = ({
-    videoId,
-    budget,
-    coins,
-    goal,
-    city,
-    paymentMethod,
-    duration,
-    promotedCta,
-    campaignType,
-    couponCode,
-    packTitle,
-  }) => {
-    // 1. Descontar fondos reales si pagó con Billetera o Monedas
-    if (paymentMethod === 'wallet') {
-      setCurrentUser((prev) => {
-        const currentTransactions = prev.wallet?.transactions || [];
-        const newTx = {
-          id: `tx-promo-${Date.now()}`,
-          type: 'AD_CAMPAIGN',
-          title: `Pauta: ${packTitle || 'Campaña Spot'}`,
-          subtitle: `In-Feed Ad · ${goal}`,
-          amount: -Number(budget),
-          status: 'COMPLETED',
-          date: 'Hoy',
-          icon: 'ad',
-        };
-
-        const updated = {
-          ...prev,
-          wallet: {
-            ...prev.wallet,
-            balanceCOP: Math.max(0, (prev.wallet?.balanceCOP || 0) - budget),
-            transactions: [newTx, ...currentTransactions],
-          },
-        };
-        savePersistedUser(updated);
-        return updated;
-      });
-    } else if (paymentMethod === 'coins' || !paymentMethod) {
-      const rawCost = Number(coins !== undefined ? coins : budget);
-      const coinsCost = (!isNaN(rawCost) && rawCost > 0) ? rawCost : 100;
-      setCurrentUser((prev) => {
-        const currentTransactions = prev.wallet?.transactions || [];
-        const currentCoins = typeof prev.wallet?.coins === 'number' && !isNaN(prev.wallet.coins)
-          ? prev.wallet.coins
-          : (typeof prev.coins === 'number' && !isNaN(prev.coins) ? prev.coins : 0);
-        const remainingCoins = Math.max(0, currentCoins - coinsCost);
-        const newTx = {
-          id: `tx-promo-coins-${Date.now()}`,
-          type: 'AD_CAMPAIGN',
-          title: `Pauta SpotCoins: ${packTitle || 'Impulso de Video'}`,
-          subtitle: `In-Feed Ad · ${goal || 'Vistas'}`,
-          coins: -coinsCost,
-          status: 'COMPLETED',
-          date: 'Hoy',
-          icon: 'ad',
-        };
-
-        const updated = {
-          ...prev,
-          coins: remainingCoins,
-          wallet: {
-            ...prev.wallet,
-            coins: remainingCoins,
-            transactions: [newTx, ...currentTransactions],
-          },
-        };
-        savePersistedUser(updated);
-        return updated;
-      });
-    }
-
-    // 2. Marcar video como promocionado con datos enriquecidos de campaña publicitaria
-    setVideos((prev) => {
-      const updated = prev.map((v) =>
-        v.id === videoId
-          ? {
-              ...v,
-              isPromoted: true,
-              promotedCta,
-              promotedCity: city,
-              promotedBudget: budget,
-              promotedGoal: goal,
-              campaignType: campaignType || goal,
-              couponCode: couponCode || 'SPOT15',
-              packTitle: packTitle || null,
-              promotedDuration: duration || 3,
-              promotedAt: Date.now(),
-            }
-          : v
-      );
-      savePersistedVideos(updated);
-      return updated;
-    });
-  };
-
-  // 🔴 Handle Live Stream Finished (Calibrado Google AdMob & SpotCoins)
-  const handleFinishLive = ({ totalCoins = 0, giftCoins = 0, admobCoins = 0, earnedCOP = 0, giftsCount = 0, viewers = 0 }) => {
-    const coinsToAdd = totalCoins > 0 ? totalCoins : Math.round(earnedCOP / 100);
-    const giftCoinsReceived = giftCoins > 0 ? giftCoins : coinsToAdd;
-
-    if (coinsToAdd > 0 || earnedCOP > 0) {
-      setCurrentUser((prev) => {
-        const prevWallet = prev?.wallet || {};
-        const prevCoins = typeof prevWallet.coins === 'number' ? prevWallet.coins : 0;
-        const prevTotalReceived = typeof prevWallet.totalGiftsReceivedCoins === 'number' ? prevWallet.totalGiftsReceivedCoins : 0;
-        const currentTransactions = prevWallet.transactions || [];
-        const currentReceivedGifts = Array.isArray(prev.receivedGifts) ? prev.receivedGifts : [];
-
-        const newTx = {
-          id: `tx-live-${Date.now()}`,
-          type: 'LIVE_GIFT',
-          title: `Ganancia en LIVE (+${coinsToAdd} SpotCoins)`,
-          subtitle: `${giftsCount} regalos de audiencia • Bono AdMob (${viewers} espectadores)`,
-          coins: coinsToAdd,
-          amount: earnedCOP || coinsToAdd * 100,
-          status: 'COMPLETED',
-          date: 'Justo ahora',
-          icon: 'gift',
-        };
-
-        const newGiftRecord = {
-          id: `rg-live-${Date.now()}`,
-          giftId: 'gift-live',
-          giftName: 'Regalos en Transmisión LIVE',
-          emoji: '👑',
-          coins: giftCoinsReceived,
-          senderName: 'Audiencia en Vivo',
-          senderUsername: 'comunidad_live',
-          senderAvatar: 'https://images.unsplash.com/photo-1534528741775-53994a69daeb?w=100&auto=format&fit=crop&q=80',
-          videoTitle: `En Vivo (${viewers} espectadores)`,
-          videoId: `live-${Date.now()}`,
-          date: 'Justo ahora',
-        };
-
-        const updatedUser = {
-          ...prev,
-          wallet: {
-            ...prevWallet,
-            coins: prevCoins + coinsToAdd,
-            totalGiftsReceivedCoins: prevTotalReceived + (giftCoins || coinsToAdd),
-            balanceCOP: (prevWallet.balanceCOP || 0) + (earnedCOP || coinsToAdd * 100),
-            giftEarningsCOP: (prevWallet.giftEarningsCOP || 0) + (earnedCOP || coinsToAdd * 100),
-            transactions: [newTx, ...currentTransactions],
-          },
-          receivedGifts: giftCoinsReceived > 0 ? [newGiftRecord, ...currentReceivedGifts] : currentReceivedGifts,
-        };
-
-        savePersistedUser(updatedUser);
-        return updatedUser;
-      });
-    }
-  };
-
   // 🔐 Handle Auth Success
   const handleAuthSuccess = (user) => {
     if (user.email === 'leonardoescarlata6@gmail.com' || user.id === OWNER_USER_ID) {
@@ -2152,17 +1746,10 @@ export default function App() {
         name: 'Invitado',
         username: 'invitado',
         avatar: 'https://images.unsplash.com/photo-1535713875002-d1d0cf377fde?w=200&auto=format&fit=crop&q=80',
-        bio: 'Modo invitado. ¡Inicia sesión para subir videos y ganar dinero!',
+        bio: 'Modo invitado. ¡Inicia sesión para subir videos, comentar y seguir creadores!',
         followingCount: 0,
         followersCount: 0,
         likesCount: 0,
-        wallet: {
-          balanceCOP: 0,
-          coins: 0,
-          affiliateEarningsCOP: 0,
-          giftEarningsCOP: 0,
-          pendingCOP: 0,
-        },
       };
       setCurrentUser(guestUser);
       savePersistedUser(guestUser);
@@ -2185,8 +1772,6 @@ export default function App() {
         if (!isOwner) {
           localStorage.removeItem('spotplay_likes_v1');
           localStorage.removeItem('spotplay_bookmarks_v1');
-          localStorage.removeItem('spotplay_coins');
-          localStorage.removeItem('spotplay_wallet');
         } else {
           localStorage.removeItem('spotplay_owner_pin_authenticated_v13');
           localStorage.removeItem('spotplay_is_owner_device_v1');
@@ -2199,17 +1784,10 @@ export default function App() {
         name: 'Invitado',
         username: 'invitado',
         avatar: 'https://images.unsplash.com/photo-1535713875002-d1d0cf377fde?w=200&auto=format&fit=crop&q=80',
-        bio: 'Modo invitado. ¡Inicia sesión para subir videos y ganar dinero!',
+        bio: 'Modo invitado. ¡Inicia sesión para subir videos, comentar y seguir creadores!',
         followingCount: 0,
         followersCount: 0,
         likesCount: 0,
-        wallet: {
-          balanceCOP: 0,
-          coins: 0,
-          affiliateEarningsCOP: 0,
-          giftEarningsCOP: 0,
-          pendingCOP: 0,
-        },
       };
       setCurrentUser(guestUser);
       savePersistedUser(guestUser);
@@ -2217,31 +1795,22 @@ export default function App() {
     }
   };
 
-  // 🔇 Control estricto de reproducción de videos del feed:
-  // Se pausa INMEDIATAMENTE si el usuario abre la cámara, el menú de creación (+), el Live, la subida, historias o cualquier modal,
-  // impidiendo por completo que el sonido del Reel se cuele en la grabación o en vivo.
+  // 🔇 Control estricto de reproducción de videos del feed
   const isFeedPlaybackActive =
     isWindowVisible &&
     currentTab === 'feed' &&
-    !activeWatchingLive &&
     !activeCreatorProfile &&
     !activeChatPartner &&
     !isCreateMenuOpen &&
     !isCameraOpen &&
-    !isLiveStudioOpen &&
     !isUploadOpen &&
     !isAdminOpen &&
-    !isStoriesOpen &&
     !activeAudioDetail &&
-    !isWalletOpen &&
     !activeCommentVideo &&
     !activeShareVideo &&
-    !activeGiftsCreator &&
-    !activePromoteVideo &&
     !isAuthOpen &&
     !isEditProfileOpen &&
-    !editingVideo &&
-    !isAdMobRewardedOpen;
+    !editingVideo;
 
   // 🔇 Asegurar que ningún video secundario emita sonido ni se reproduzca en segundo plano
   useEffect(() => {
@@ -2317,18 +1886,6 @@ export default function App() {
           </div>
         )}
 
-        {/* Floating Screen Gift Celebration Overlay */}
-        {screenGiftAnimation && (
-          <div className="absolute inset-0 z-50 pointer-events-none flex flex-col items-center justify-center animate-in zoom-in-50 duration-300">
-            <span className="text-8xl animate-bounce filter drop-shadow-[0_0_35px_rgba(254,44,85,0.9)]">
-              {screenGiftAnimation.emoji}
-            </span>
-            <div className="mt-4 px-4 py-1.5 rounded-full bg-black/80 backdrop-blur-md border border-amber-400/50 text-white text-xs font-bold shadow-2xl flex items-center gap-1.5">
-              <span>¡Enviaste {screenGiftAnimation.name} a @{screenGiftAnimation.creatorName}!</span>
-            </div>
-          </div>
-        )}
-
         {/* FEED VIEW (Mantiene la memoria del DOM y posición de scroll) */}
         <div className={`relative w-full h-full flex flex-col ${currentTab === 'feed' ? '' : 'hidden'}`}>
           <HeaderNav
@@ -2337,37 +1894,14 @@ export default function App() {
             onSelectFeedTab={handleSelectFeedTab}
             onOpenSearch={() => setCurrentTab('explore')}
             onOpenCreateMenu={() => setIsCreateMenuOpen(true)}
-            onToggleStories={() => setIsStoriesOpen((prev) => !prev)}
-            isStoriesOpen={isStoriesOpen}
             onOpenAdmin={handleRequestMasterAccess}
             onRequestMasterAccess={handleRequestMasterAccess}
             followingCount={uniqueCreators.filter((c) => c.isFollowing).length}
-            activeLiveStreams={activeLiveStreams}
-            onOpenLiveViewer={handleOpenLiveViewer}
             onLogoClick={() => {
               // Tocar el logo re-baraja aleatoriamente el feed y sube al primer video sorpresa
               handleShuffleFeed();
             }}
           />
-
-            {/* 🔴 BARRA DE CREADORES EN VIVO / HISTORIAS */}
-            {isStoriesOpen && (
-              <div className="absolute top-[max(48px,calc(env(safe-area-inset-top,10px)+42px))] left-0 right-0 z-30 bg-black/85 backdrop-blur-xl border-b border-white/10 py-1.5 animate-in slide-in-from-top duration-200">
-                <StoriesBar
-                  creators={uniqueCreators}
-                  activeLiveStreams={activeLiveStreams}
-                  activeLiveMap={activeLiveMap}
-                  onOpenLiveViewer={(live) => {
-                    handleOpenLiveViewer(live);
-                    setIsStoriesOpen(false);
-                  }}
-                  onSelectCreator={(creator) => {
-                    handleOpenCreatorOrMyProfile(creator);
-                    setIsStoriesOpen(false);
-                  }}
-                />
-              </div>
-            )}
 
             {/* 🔙 Botón Flotante para Regresar al Perfil del Creador tras ver su video */}
             {returnToCreatorProfile && currentTab === 'feed' && (
@@ -2432,13 +1966,9 @@ export default function App() {
                       onOpenMyProfile={() => setCurrentTab('profile')}
                       onEditVideo={handleOpenEditVideo}
                       currentUser={currentUser}
-                      onOpenGifts={(author) => setActiveGiftsCreator(author)}
-                      onOpenPromote={(vid) => setActivePromoteVideo(vid)}
                       onOpenDirectChat={(creator) => setActiveChatPartner(creator)}
                       currentUserId={currentUser.id}
                       onOpenReport={handleOpenReport}
-                      activeLiveMap={activeLiveMap}
-                      onOpenLiveViewer={handleOpenLiveViewer}
                     />
                   </div>
                 ))
@@ -2534,7 +2064,6 @@ export default function App() {
               }
               setIsEditProfileOpen(true);
             }}
-            onOpenWallet={() => setIsWalletOpen(true)}
             onOpenAuth={(mode) => {
               setAuthInitialRegister(mode !== 'login');
               setIsAuthOpen(true);
@@ -2552,7 +2081,6 @@ export default function App() {
             onToggleFollow={handleToggleFollow}
             onOpenCreatorProfile={handleOpenCreatorOrMyProfile}
             onEditVideo={handleOpenEditVideo}
-            onOpenPromote={(vid) => setActivePromoteVideo(vid)}
             onOpenInbox={() => setCurrentTab('inbox')}
             onOpenVitrina={() => {
               if (currentUser && currentUser.id !== 'guest') {
@@ -2637,7 +2165,7 @@ export default function App() {
           onOpenCreateMenu={() => setIsCreateMenuOpen(true)}
         />
 
-        {/* 🚀 Radial Create Menu Modal */}
+        {/* 🚀 Create Menu Modal */}
         <CreateMenuModal
           isOpen={isCreateMenuOpen}
           currentUser={currentUser}
@@ -2650,11 +2178,6 @@ export default function App() {
             setUploadPreFill({ videoUrl: null, sound: null });
             setIsCameraOpen(true);
           }}
-          onSellProduct={() => {
-            setIsCreateMenuOpen(false);
-            setVitrinaOpenStore(true);
-            setCurrentTab('vitrina');
-          }}
           onUploadVideo={() => {
             if (!currentUser || currentUser.id === 'guest') {
               setIsAuthOpen(true);
@@ -2663,16 +2186,9 @@ export default function App() {
             setUploadPreFill({ videoUrl: null, sound: null });
             setIsUploadOpen(true);
           }}
-          onGoLive={() => {
-            if (!currentUser || currentUser.id === 'guest') {
-              setIsAuthOpen(true);
-              return;
-            }
-            setIsLiveStudioOpen(true);
-          }}
         />
 
-        {/* Comments Drawer Modernizado con SpotShop, Respuestas e Insignias */}
+        {/* Comments Drawer Modernizado con Respuestas e Insignias */}
         <CommentsDrawer
           isOpen={Boolean(activeCommentVideo)}
           video={activeCommentVideo}
@@ -2683,13 +2199,13 @@ export default function App() {
           onOpenCreatorProfile={handleOpenCreatorOrMyProfile}
         />
 
-                {/* Share App Modal (Compartir SpotPlay con Amigos) */}
+        {/* Share App Modal (Compartir SpotPlay con Amigos) */}
         <ShareAppModal
           isOpen={isShareAppModalOpen}
           onClose={() => setIsShareAppModalOpen(false)}
         />
 
-{/* Share Modal */}
+        {/* Share Modal */}
         <ShareModal
           isOpen={Boolean(activeShareVideo)}
           video={activeShareVideo}
@@ -2698,7 +2214,6 @@ export default function App() {
           onOpenReport={handleOpenReport}
           onHideVideo={handleHideVideo}
           onOpenShareApp={() => setIsShareAppModalOpen(true)}
-          onOpenPromote={(vid) => setActivePromoteVideo(vid)}
           currentUserId={currentUser.id}
           currentUser={currentUser}
         />
@@ -2768,14 +2283,11 @@ export default function App() {
               setCurrentTab('profile');
             }}
             onEditVideo={handleOpenEditVideo}
-            onOpenPromote={(vid) => setActivePromoteVideo(vid)}
             onOpenMessage={(creator) => {
               setActiveCreatorProfile(null);
               setActiveChatPartner(creator);
             }}
             onOpenReport={handleOpenReport}
-            activeLiveMap={activeLiveMap}
-            onOpenLiveViewer={handleOpenLiveViewer}
           />
         )}
 
@@ -2819,54 +2331,6 @@ export default function App() {
           onDelete={handleDeleteVideo}
         />
 
-        {/* 🎁 Virtual Gifts Drawer */}
-        <GiftsDrawer
-          isOpen={Boolean(activeGiftsCreator)}
-          targetCreator={activeGiftsCreator}
-          currentUserCoins={currentUser.wallet?.coins || 0}
-          onClose={() => setActiveGiftsCreator(null)}
-          onSendGift={handleSendGift}
-          onRechargeCoins={handleRechargeCoins}
-          onWatchAdForCoins={() => setIsAdMobRewardedOpen(true)}
-        />
-
-        {/* 📱 Modal Interactivo Google AdMob Rewarded Video Ad (100% Play Store Safe) */}
-        <AdMobRewardedModal
-          isOpen={isAdMobRewardedOpen}
-          onClose={() => setIsAdMobRewardedOpen(false)}
-          onRewardEarned={(earnedCoins) => {
-            handleRechargeCoins(earnedCoins);
-            setOrderToast({ message: `🎉 ¡Ganaste +${earnedCoins} SpotCoins por ver el anuncio patrocinador!` });
-            setTimeout(() => setOrderToast(null), 3500);
-          }}
-        />
-
-        {/* 💰 Creator Wallet Modal */}
-        <CreatorWalletModal
-          isOpen={isWalletOpen}
-          wallet={currentUser.wallet}
-          receivedGifts={currentUser.receivedGifts}
-          onClose={() => setIsWalletOpen(false)}
-          onWatchAdForCoins={() => {
-            setIsWalletOpen(false);
-            setIsAdMobRewardedOpen(true);
-          }}
-          onRechargeCoins={handleRechargeCoins}
-          onGoToProfileVideos={() => {
-            setIsWalletOpen(false);
-            setProfileInitialTab('videos');
-            setCurrentTab('profile');
-          }}
-        />
-
-        {/* 🔥 Promote Video Modal (Publicidad con Billetera, Nequi y Segmentación) */}
-        <PromoteVideoModal
-          isOpen={Boolean(activePromoteVideo)}
-          video={activePromoteVideo}
-          currentUser={currentUser}
-          onClose={() => setActivePromoteVideo(null)}
-          onPromoteSuccess={handlePromoteSuccess}
-        />
         {/* 🔐 Auth Modal (Login / Registro) */}
         <AuthModal
           key={`auth-${authInitialRegister}-${isAuthOpen}`}
@@ -2876,57 +2340,7 @@ export default function App() {
           initialRegisterMode={authInitialRegister}
         />
 
-        {/* 📡 Live Studio Modal (Transmisión en Vivo) */}
-        {isLiveStudioOpen && (
-          <Suspense fallback={null}>
-            <LiveStreamModal
-              isOpen={isLiveStudioOpen}
-              currentUser={currentUser}
-              onClose={() => setIsLiveStudioOpen(false)}
-              onFinishLive={handleFinishLive}
-            />
-          </Suspense>
-        )}
-
-        {/* 🔴 Visor de Transmisión en Vivo para la Comunidad */}
-        {activeWatchingLive && (
-          <Suspense fallback={null}>
-            <LiveViewerModal
-              isOpen={Boolean(activeWatchingLive)}
-              liveStream={activeWatchingLive}
-              currentUser={currentUser}
-              onClose={() => setActiveWatchingLive(null)}
-              onToggleFollow={handleToggleFollow}
-              onFollowCreator={handleToggleFollow}
-              isFollowing={Boolean(
-                (() => {
-                  const set = new Set(loadPersistedFollows());
-                  return (
-                    set.has(activeWatchingLive.hostId) ||
-                    (activeWatchingLive.hostUsername && set.has(activeWatchingLive.hostUsername)) ||
-                    ((activeWatchingLive.hostId === 'user-1794726360816' || activeWatchingLive.hostUsername?.toLowerCase() === 'spot play' || activeWatchingLive.hostUsername?.toLowerCase() === 'leonardo') && (
-                      set.has('user-1794726360816') || set.has('spot play') || set.has('spotplay') || set.has('leonardo') || set.has('me')
-                    ))
-                  );
-                })()
-              )}
-              isFollowingCreator={Boolean(
-                (() => {
-                  const set = new Set(loadPersistedFollows());
-                  return (
-                    set.has(activeWatchingLive.hostId) ||
-                    (activeWatchingLive.hostUsername && set.has(activeWatchingLive.hostUsername)) ||
-                    ((activeWatchingLive.hostId === 'user-1794726360816' || activeWatchingLive.hostUsername?.toLowerCase() === 'spot play' || activeWatchingLive.hostUsername?.toLowerCase() === 'leonardo') && (
-                      set.has('user-1794726360816') || set.has('spot play') || set.has('spotplay') || set.has('leonardo') || set.has('me')
-                    ))
-                  );
-                })()
-              )}
-            />
-          </Suspense>
-        )}
-
-        {/* 👑 Panel Maestro de Administrador (Streaming, Moderación, Creadores y Retiros Nequi) */}
+        {/* 👑 Panel Maestro de Administrador */}
         {isAdminOpen && (
           <Suspense fallback={null}>
             <AdminMasterDashboard

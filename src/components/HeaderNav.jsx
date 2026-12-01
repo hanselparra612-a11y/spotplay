@@ -1,20 +1,12 @@
 import React, { useRef } from 'react';
-import { Search, Tv, Play, Video } from 'lucide-react';
+import { Search, Play, Video } from 'lucide-react';
 
 export default function HeaderNav({
-  activeFeedTab,
-  onSelectFeedTab,
   onOpenSearch,
   onOpenCreateMenu,
-  onToggleStories,
-  isStoriesOpen = false,
   onOpenAdmin,
   onRequestMasterAccess,
-  followingCount = 0,
   onLogoClick,
-  onOpenShareApp,
-  activeLiveStreams = [],
-  onOpenLiveViewer,
 }) {
   const logoTapCountRef = useRef(0);
   const logoTapTimerRef = useRef(null);
@@ -42,7 +34,7 @@ export default function HeaderNav({
 
   return (
     <header className="absolute top-0 left-0 right-0 z-30 flex items-center justify-between px-3 sm:px-3.5 pt-[max(10px,env(safe-area-inset-top,10px))] pb-2 bg-gradient-to-b from-black/60 via-black/20 to-transparent pointer-events-none select-none max-w-full">
-      {/* 1. Lado Izquierdo: Logo Oficial Spot Play + Botón LIVE */}
+      {/* 1. Lado Izquierdo: Logo Oficial Spot Play */}
       <div className="flex items-center gap-1.5 sm:gap-2 pointer-events-auto z-10 shrink-0">
         <button
           onClick={handleLogoTap}
@@ -56,38 +48,6 @@ export default function HeaderNav({
           <span className="text-[14px] sm:text-[15px] font-black tracking-tight leading-none text-white drop-shadow-[0_1px_3px_rgba(0,0,0,0.8)] select-none whitespace-nowrap">
             Spot <span className="text-[#ffb800]">Play</span>
           </span>
-        </button>
-
-        {/* Botón LIVE integrado: Abre la barra de transmisiones en vivo e historias */}
-        <button 
-          onClick={onToggleStories}
-          className={`h-6 sm:h-6.5 transition-all active:scale-95 flex items-center gap-1 text-[9px] sm:text-[10px] font-bold rounded-full px-1.5 sm:px-2 border cursor-pointer shrink-0 ${
-            activeLiveStreams && activeLiveStreams.length > 0
-              ? 'bg-gradient-to-r from-red-600 to-pink-600 text-white font-black shadow-[0_0_12px_rgba(239,68,68,0.7)] border-red-500 animate-pulse'
-              : isStoriesOpen
-              ? 'bg-gradient-to-r from-[#ffb800] to-[#ff8800] text-black font-extrabold shadow-[0_0_12px_rgba(255,184,0,0.7)] border-[#ffb800]'
-              : 'bg-black/50 backdrop-blur-md text-white/90 hover:text-white border-white/15 shadow-sm'
-          }`}
-          title={
-            activeLiveStreams && activeLiveStreams.length > 0
-              ? `🔴 ¡Hay ${activeLiveStreams.length} en vivo! Toca para ver los perfiles`
-              : 'Ver Historias y En Vivos'
-          }
-        >
-          <Tv
-            size={11}
-            className={
-              activeLiveStreams && activeLiveStreams.length > 0
-                ? 'text-white'
-                : isStoriesOpen
-                ? 'text-black'
-                : 'text-[#ffb800] animate-pulse'
-            }
-          />
-          <span>LIVE</span>
-          {activeLiveStreams && activeLiveStreams.length > 0 && (
-            <span className="w-1.5 h-1.5 rounded-full bg-white animate-ping ml-0.5" />
-          )}
         </button>
       </div>
 

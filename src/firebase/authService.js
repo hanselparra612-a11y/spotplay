@@ -59,11 +59,6 @@ export async function registerWithFirebase({ email, password, name, username }) 
     followingCount: 0,
     followersCount: 0,
     likesCount: 0,
-    wallet: {
-      balanceCOP: 0,
-      coins: 5, // 🎁 5 SpotCoins de bienvenida
-      giftEarningsCOP: 0,
-    },
     createdAt: new Date().toISOString(),
   };
 
@@ -113,7 +108,6 @@ export async function loginWithFirebase({ email, password }) {
         followingCount: 0,
         followersCount: 0,
         likesCount: 0,
-        wallet: { balanceCOP: 0, coins: 5, giftEarningsCOP: 0 },
       };
     } catch (firebaseErr) {
       console.warn('⚠️ Firebase Auth sign in no disponible, verificando registro local/Firestore:', firebaseErr);
@@ -169,7 +163,6 @@ export async function loginWithGoogle() {
       followingCount: 0,
       followersCount: 0,
       likesCount: 0,
-      wallet: { balanceCOP: 0, coins: 5, giftEarningsCOP: 0 },
       isGoogleAuth: true,
     };
 
@@ -213,11 +206,6 @@ export async function loginWithGoogle() {
     followingCount: 0,
     followersCount: 0,
     likesCount: 0,
-    wallet: {
-      balanceCOP: 0,
-      coins: 5, // 🎁 5 SpotCoins de bienvenida
-      giftEarningsCOP: 0,
-    },
     isGoogleAuth: true,
     createdAt: new Date().toISOString(),
   };
