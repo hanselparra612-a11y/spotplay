@@ -60,6 +60,7 @@ import {
 } from './utils/videoDB';
 import {
   subscribeVideos,
+  incrementFirestoreView,
   toggleFirestoreLike,
   toggleFirestoreBookmark,
   addFirestoreComment,
@@ -768,12 +769,15 @@ export default function App() {
         const deletedIds = getDeletedVideoIds();
         const userLikes = new Set(loadPersistedLikes());
         const userBookmarks = new Set(loadPersistedBookmarks());
+        const userViews = loadPersistedViews();
         const followedCreators = new Set(loadPersistedFollows());
         const filtered = latestVideos
           .filter((v) => !deletedIds.has(v.id) && !v.description?.toLowerCase().includes('piloto'))
           .map((v) => {
             const isLiked = userLikes.has(v.id);
             const rawLikes = typeof v.stats?.likes === 'number' ? v.stats.likes : 0;
+            const rawViews = typeof v.stats?.views === 'number' ? v.stats.views : (typeof v.views === 'number' ? v.views : 0);
+            const finalViews = Math.max(rawViews, typeof userViews[v.id] === 'number' ? userViews[v.id] : 0);
             const isOwnerVideo = !v.author || v.author.id === 'user-1794726360816' || v.author.id === 'me' || v.author.username?.toLowerCase() === 'spot play' || v.author.name?.toLowerCase() === 'spot play' || v.author.username?.toLowerCase() === 'leonardo' || v.author.name?.toLowerCase() === 'leonardo';
             const isFollowing = Boolean(
               followedCreators.has(v.author?.id) ||
@@ -807,6 +811,7 @@ export default function App() {
               isBookmarked: userBookmarks.has(v.id),
               stats: {
                 ...v.stats,
+                views: finalViews,
                 likes: typeof rawLikes === 'number' ? (isLiked ? Math.max(1, rawLikes) : Math.max(0, rawLikes)) : (isLiked ? 1 : 0),
               },
             };
@@ -1079,28 +1084,28 @@ export default function App() {
   const handleIncrementVideoView = (videoId) => {
     if (!videoId) return;
 
-    let nextCount = 1;
-    try {
-      const viewsMap = loadPersistedViews();
-      nextCount = (typeof viewsMap[videoId] === 'number' ? viewsMap[videoId] : 0) + 1;
-      viewsMap[videoId] = nextCount;
-      savePersistedViews(viewsMap);
-    } catch (e) {}
+    // 1. Guardar permanentemente la vista en Firebase Firestore para todos los dispositivos
+    incrementFirestoreView(videoId);
 
     setVideos((prev) => {
+      const viewsMap = loadPersistedViews();
       const updated = prev.map((v) => {
         if (v.id === videoId) {
           const currentViews = typeof v.stats?.views === 'number' ? v.stats.views : 0;
+          const persistedCount = typeof viewsMap[videoId] === 'number' ? viewsMap[videoId] : 0;
+          const newTotalViews = Math.max(currentViews, persistedCount) + 1;
+          viewsMap[videoId] = newTotalViews;
           return {
             ...v,
             stats: {
               ...v.stats,
-              views: Math.max(currentViews + 1, nextCount),
+              views: newTotalViews,
             },
           };
         }
         return v;
       });
+      savePersistedViews(viewsMap);
       savePersistedVideos(updated);
       return updated;
     });

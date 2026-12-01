@@ -210,6 +210,7 @@ export async function uploadVideoToFirebase(file, videoMeta, onProgress) {
     primaryChat: videoMeta.primaryChat || 'whatsapp',
     isUserUploaded: true,
     stats: {
+      views: 0,
       likes: 0,
       comments: 0,
       bookmarks: 0,
@@ -235,6 +236,22 @@ export async function uploadVideoToFirebase(file, videoMeta, onProgress) {
     isLiked: false,
     isBookmarked: false,
   };
+}
+
+/**
+ * Incrementa en +1 las reproducciones reales (views) de un video en Firestore
+ */
+export async function incrementFirestoreView(videoId) {
+  if (!isFirebaseConfigured || !db || !videoId) return;
+
+  try {
+    const videoRef = doc(db, COLLECTION_NAME, videoId);
+    await updateDoc(videoRef, {
+      'stats.views': increment(1),
+    });
+  } catch (error) {
+    console.warn('Error al actualizar vista en Firestore:', error);
+  }
 }
 
 /**
