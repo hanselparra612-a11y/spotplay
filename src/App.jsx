@@ -192,6 +192,7 @@ export default function App() {
   const [currentUser, setCurrentUser] = useState(loadPersistedUser);
   const [currentTab, setCurrentTab] = useState('feed'); // 'feed' | 'explore' | 'inbox' | 'profile'
   const [vitrinaOpenStore, setVitrinaOpenStore] = useState(false);
+  const [vitrinaOpenSavedSeq, setVitrinaOpenSavedSeq] = useState(0);
   const [vitrinaStoreTarget, setVitrinaStoreTarget] = useState(null);
   const [feedFilter, setFeedFilter] = useState('foryou'); // 'foryou' | 'following'
   const [activeVideoIndex, setActiveVideoIndex] = useState(0);
@@ -2190,6 +2191,12 @@ export default function App() {
               }
               setCurrentTab('vitrina');
             }}
+            onOpenSavedVitrina={() => {
+              setVitrinaOpenStore(false);
+              setVitrinaStoreTarget(null);
+              setVitrinaOpenSavedSeq((prev) => prev + 1);
+              setCurrentTab('vitrina');
+            }}
           />
         )}
 
@@ -2207,6 +2214,7 @@ export default function App() {
                 setIsAuthOpen(true);
               }}
               openStore={vitrinaOpenStore}
+              openSavedSeq={vitrinaOpenSavedSeq}
               storeTarget={vitrinaStoreTarget}
               isVisible={currentTab === 'vitrina'}
             />

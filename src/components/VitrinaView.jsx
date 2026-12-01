@@ -7,6 +7,7 @@ export default function VitrinaView({
   onBack,
   onOpenAuth,
   openStore = false,
+  openSavedSeq = 0,
   storeTarget = null,
   isVisible = true,
 }) {
@@ -141,6 +142,20 @@ export default function VitrinaView({
     }
   }, [openStore, currentUser]);
 
+  // Si venimos desde Favoritos del Perfil para ver Mis Spots Guardados en Vitrina
+  useEffect(() => {
+    if (openSavedSeq > 0 && isVisible && iframeRef.current && iframeRef.current.contentWindow) {
+      const sendOpenSaved = () => {
+        try {
+          iframeRef.current?.contentWindow?.postMessage({ type: 'SPOTPLAY_OPEN_SAVED' }, '*');
+        } catch (err) {}
+      };
+      sendOpenSaved();
+      const retryTimer = setTimeout(sendOpenSaved, 350);
+      return () => clearTimeout(retryTimer);
+    }
+  }, [openSavedSeq, isVisible]);
+
   // Si venimos desde el botón comercial de un video en el Feed, abrir la tienda específica en Vitrina
   useEffect(() => {
     if (storeTarget && isVisible) {
@@ -171,7 +186,7 @@ export default function VitrinaView({
   const baseUrl = isLocal ? 'http://127.0.0.1:4000/' : tunnelVitrinaUrl;
 
   const params = new URLSearchParams();
-  params.set('v', '30.1');
+  params.set('v', '30.3');
   params.set('embedded', '1');
   if (typeof window !== 'undefined') {
     const origin = isNative ? 'https://spotplay-lime.vercel.app' : window.location.origin;

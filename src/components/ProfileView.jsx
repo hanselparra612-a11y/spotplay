@@ -152,6 +152,7 @@ export default function ProfileView({
   onOpenInbox,
   onOpenShareApp,
   onOpenVitrina,
+  onOpenSavedVitrina,
 }) {
   const [activeTab, setActiveTab] = useState(initialTab);
   const [isFollowingModalOpen, setIsFollowingModalOpen] = useState(false);
@@ -565,6 +566,32 @@ export default function ProfileView({
           slideDirection === 'right' ? 'animate-in slide-in-from-right-3' : 'animate-in slide-in-from-left-3'
         } duration-200`}
       >
+        {/* Acceso directo a Spots Comerciales Guardados en Vitrina cuando estás en Favoritos */}
+        {activeTab === 'bookmarks' && onOpenSavedVitrina && (
+          <div className="px-3 pt-2.5 pb-2">
+            <button
+              type="button"
+              onClick={onOpenSavedVitrina}
+              className="w-full px-3.5 py-2.5 rounded-2xl bg-gradient-to-r from-[#ffb800]/15 via-amber-500/10 to-zinc-900/80 hover:from-[#ffb800]/25 hover:via-amber-500/15 border border-[#ffb800]/35 flex items-center justify-between gap-2.5 transition-all active:scale-[0.99] cursor-pointer shadow-sm"
+            >
+              <div className="flex items-center gap-2.5 min-w-0">
+                <div className="w-8 h-8 rounded-xl bg-[#ffb800]/20 border border-[#ffb800]/40 flex items-center justify-center text-[#ffb800] shrink-0">
+                  <ShoppingBag size={15} />
+                </div>
+                <div className="text-left min-w-0">
+                  <p className="text-[11.5px] font-extrabold text-white truncate">
+                    Mis Spots Guardados en Vitrina
+                  </p>
+                  <p className="text-[10px] text-zinc-400 truncate">
+                    Ver productos y tiendas que guardaste para comprar
+                  </p>
+                </div>
+              </div>
+              <ChevronRight size={16} className="text-[#ffb800] shrink-0" />
+            </button>
+          </div>
+        )}
+
         {/* Video Grid (Videos, Favoritos, Likes) */}
         <div className="w-full grid grid-cols-3 gap-1">
           {currentList.length > 0 ? (
