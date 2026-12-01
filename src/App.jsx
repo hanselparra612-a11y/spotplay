@@ -898,11 +898,11 @@ export default function App() {
       }
     });
 
-    // 4. Si hay videos recién subidos que aún no están en la secuencia, agregarlos al inicio
+    // 4. Si hay videos de Firestore que aún no están en la secuencia, agregarlos al final para no desplazar al video #1 seleccionado
     visibleVideos.forEach((vid) => {
       const alreadyInOrdered = ordered.some((o) => o.id === vid.id);
       if (!alreadyInOrdered) {
-        ordered.unshift({ ...vid, feedInstanceId: `${vid.id}-new-upload` });
+        ordered.push({ ...vid, feedInstanceId: `${vid.id}-extra` });
       }
     });
 
@@ -934,7 +934,6 @@ export default function App() {
           setCurrentTab('feed');
           setFeedFilter('foryou');
           setActiveVideoIndex(foundIdx);
-          setIsFeedPlaybackActive(true);
           setTimeout(() => {
             if (videoRefs.current && videoRefs.current[foundIdx]) {
               videoRefs.current[foundIdx].scrollIntoView({ behavior: 'smooth' });
@@ -1655,16 +1654,23 @@ export default function App() {
     setActiveCreatorProfile(null);
     setActiveChatPartner(null);
     setActiveAudioDetail(null);
-    setIsStoriesOpen(false);
     setFeedFilter('foryou');
     setCurrentTab('feed');
     setIsMuted(false); // 🔊 Desmutear para que se escuche el video seleccionado
     setReturnToCreatorProfile(fromCreator || null);
 
-    // 2. Colocar el video seleccionado al inicio del feed para garantizar reproducción inmediata
+    // 2. Colocar el video seleccionado de #1 absoluto en el feed e incluir el resto detrás
     setFeedSequence((prev) => {
       const filtered = prev.filter((item) => item.id !== videoId);
-      return [{ id: videoId, instanceKey: `${videoId}-sel-${Date.now()}` }, ...filtered];
+      const existingIds = new Set(filtered.map((item) => item.id));
+      const missingFromVideos = videos
+        .filter((v) => v.id !== videoId && !existingIds.has(v.id))
+        .map((v, idx) => ({ id: v.id, instanceKey: `${v.id}-seq-${idx}` }));
+      return [
+        { id: videoId, instanceKey: `${videoId}-sel-${Date.now()}` },
+        ...filtered,
+        ...missingFromVideos,
+      ];
     });
 
     setActiveVideoIndex(0);

@@ -559,7 +559,7 @@ export default function ProfileView({
             currentList.map((vid) => (
               <div
                 key={vid.id}
-                onClick={() => onSelectVideo(vid.id)}
+                onClick={() => onSelectVideo(vid.id, currentUser)}
                 className="relative aspect-3/4 bg-zinc-900 rounded overflow-hidden cursor-pointer group active:scale-[0.98] transition-transform"
               >
                 <ProfileVideoThumb vid={vid} />
