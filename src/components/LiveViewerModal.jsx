@@ -319,25 +319,9 @@ export default function LiveViewerModal({
               const answer = await pc.createAnswer();
               await pc.setLocalDescription(answer);
 
-              // Esperar brevemente a que STUN recolecte candidatos para incluirlos directamente en el answer SDP
-              await new Promise((resolve) => {
-                if (pc.iceGatheringState === 'complete') {
-                  resolve();
-                } else {
-                  const checkState = () => {
-                    if (pc.iceGatheringState === 'complete') {
-                      pc.removeEventListener('icegatheringstatechange', checkState);
-                      resolve();
-                    }
-                  };
-                  pc.addEventListener('icegatheringstatechange', checkState);
-                  setTimeout(resolve, 800);
-                }
-              });
-
               await sendViewerAnswer(hostId, viewerSessionId, {
                 type: 'answer',
-                sdp: pc.localDescription?.sdp || answer.sdp,
+                sdp: answer.sdp,
               });
 
               // Aplicar candidatos que hayan llegado antes de la oferta
@@ -490,6 +474,8 @@ export default function LiveViewerModal({
           autoPlay
           playsInline
           muted={isMuted}
+          onLoadedMetadata={() => setIsWebRtcConnected(true)}
+          onCanPlay={() => setIsWebRtcConnected(true)}
           onPlaying={() => setIsWebRtcConnected(true)}
           className={`absolute inset-0 w-full h-full object-cover z-10 transition-opacity duration-300 ${
             isWebRtcConnected ? 'opacity-100' : 'opacity-0'
