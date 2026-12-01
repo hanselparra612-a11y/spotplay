@@ -24,11 +24,15 @@ import {
   ChevronRight,
   RefreshCw,
   Trash2,
+  Edit3,
+  Check,
 } from 'lucide-react';
 import {
   loadPersistedReports,
   savePersistedReports,
   loadPersistedBroadcasts,
+  updateOfficialBroadcast,
+  deleteOfficialBroadcast,
 } from '../utils/storage';
 import { formatNumber } from '../utils/format';
 import {
@@ -74,6 +78,9 @@ export default function AdminMasterDashboard({
   const [broadcastTitle, setBroadcastTitle] = useState('✨ ¡Nuevos videos tendencia en Spot Play!');
   const [broadcastMessage, setBroadcastMessage] = useState('Descubre el nuevo talento de la comunidad, comenta tus videos favoritos y explora la Vitrina comercial.');
   const [broadcastTarget, setBroadcastTarget] = useState('all');
+  const [editingBcastId, setEditingBcastId] = useState(null);
+  const [editBcastTitle, setEditBcastTitle] = useState('');
+  const [editBcastMsg, setEditBcastMsg] = useState('');
 
   const showNotice = (msg) => {
     setAdminNotice(msg);
@@ -555,16 +562,98 @@ export default function AdminMasterDashboard({
                     No se han emitido comunicados recientemente.
                   </p>
                 ) : (
-                  <div className="space-y-2 max-h-48 overflow-y-auto no-scrollbar">
-                    {broadcastHistory.map((b) => (
-                      <div key={b.id} className="p-2.5 bg-white/5 border border-white/10 rounded-xl space-y-1">
-                        <div className="flex items-center justify-between">
-                          <span className="text-[11px] font-bold text-amber-300 truncate">{b.title}</span>
-                          <span className="text-[9px] text-zinc-500">{b.timestamp}</span>
+                  <div className="space-y-2 max-h-64 overflow-y-auto no-scrollbar">
+                    {broadcastHistory.map((b) => {
+                      const isEditingB = editingBcastId === b.id;
+                      return (
+                        <div key={b.id} className="p-2.5 bg-white/5 border border-white/10 rounded-xl space-y-1.5">
+                          <div className="flex items-center justify-between gap-2">
+                            <span className="text-[11px] font-bold text-amber-300 truncate">
+                              {b.title} {b.edited ? '(editado)' : ''}
+                            </span>
+                            <div className="flex items-center gap-1.5 shrink-0">
+                              <span className="text-[9px] text-zinc-500">{b.timestamp}</span>
+                              {!isEditingB && (
+                                <>
+                                  <button
+                                    type="button"
+                                    onClick={() => {
+                                      setEditingBcastId(b.id);
+                                      setEditBcastTitle(b.title || '');
+                                      setEditBcastMsg(b.message || '');
+                                    }}
+                                    className="px-2 py-0.5 rounded bg-amber-400/20 hover:bg-amber-400 text-amber-300 hover:text-black text-[10px] font-bold flex items-center gap-1 cursor-pointer"
+                                    title="Editar comunicado"
+                                  >
+                                    <Edit3 size={10} />
+                                    <span>Editar</span>
+                                  </button>
+                                  <button
+                                    type="button"
+                                    onClick={() => {
+                                      if (window.confirm('¿Eliminar este comunicado oficial?')) {
+                                        deleteOfficialBroadcast(b.id);
+                                        setBroadcastHistory(loadPersistedBroadcasts());
+                                        showNotice('🗑️ Comunicado eliminado.');
+                                      }
+                                    }}
+                                    className="p-1 rounded bg-red-500/20 hover:bg-red-600 text-red-300 hover:text-white cursor-pointer"
+                                    title="Eliminar comunicado"
+                                  >
+                                    <Trash2 size={10} />
+                                  </button>
+                                </>
+                              )}
+                            </div>
+                          </div>
+
+                          {isEditingB ? (
+                            <div className="space-y-1.5 pt-1 border-t border-white/10">
+                              <input
+                                type="text"
+                                value={editBcastTitle}
+                                onChange={(e) => setEditBcastTitle(e.target.value)}
+                                className="w-full bg-black/60 border border-amber-400/40 rounded-lg px-2 py-1 text-white text-[11px] font-bold focus:outline-none select-text"
+                              />
+                              <textarea
+                                rows={2}
+                                value={editBcastMsg}
+                                onChange={(e) => setEditBcastMsg(e.target.value)}
+                                className="w-full bg-black/60 border border-amber-400/40 rounded-lg px-2 py-1 text-white text-[11px] focus:outline-none resize-none select-text"
+                              />
+                              <div className="flex justify-end gap-1.5">
+                                <button
+                                  type="button"
+                                  onClick={() => setEditingBcastId(null)}
+                                  className="px-2.5 py-1 rounded-lg bg-white/10 text-zinc-300 text-[10px] font-bold cursor-pointer"
+                                >
+                                  Cancelar
+                                </button>
+                                <button
+                                  type="button"
+                                  onClick={() => {
+                                    if (!editBcastMsg.trim()) return;
+                                    updateOfficialBroadcast(b.id, {
+                                      title: editBcastTitle,
+                                      message: editBcastMsg,
+                                    });
+                                    setEditingBcastId(null);
+                                    setBroadcastHistory(loadPersistedBroadcasts());
+                                    showNotice('✅ Comunicado oficial editado.');
+                                  }}
+                                  className="px-2.5 py-1 rounded-lg bg-amber-400 text-black text-[10px] font-black flex items-center gap-1 cursor-pointer"
+                                >
+                                  <Check size={11} />
+                                  <span>Guardar</span>
+                                </button>
+                              </div>
+                            </div>
+                          ) : (
+                            <p className="text-[10px] text-zinc-300 leading-snug whitespace-pre-wrap">{b.message}</p>
+                          )}
                         </div>
-                        <p className="text-[10px] text-zinc-300 leading-snug">{b.message}</p>
-                      </div>
-                    ))}
+                      );
+                    })}
                   </div>
                 )}
               </div>

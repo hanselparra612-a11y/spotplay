@@ -3,9 +3,28 @@ import {
   Heart, UserPlus, MessageCircle, Sparkles, Send, 
   MessageSquare, ShoppingBag, CheckCheck, ChevronRight, Search, Bell, Radio
 } from 'lucide-react';
-import { loadPersistedBroadcasts } from '../utils/storage';
+import { loadPersistedBroadcasts, OWNER_USER_ID, OWNER_DEVICE_KEY } from '../utils/storage';
 
-export default function InboxView({ onOpenChat }) {
+export default function InboxView({ onOpenChat, currentUser, isMasterAdmin = false }) {
+  const canManageBroadcasts = Boolean(
+    isMasterAdmin ||
+      (currentUser &&
+        (currentUser.id === OWNER_USER_ID ||
+          currentUser.id === 'me' ||
+          currentUser.email === 'leonardoescarlata6@gmail.com' ||
+          currentUser.username?.toLowerCase() === 'spot play' ||
+          currentUser.username?.toLowerCase() === 'leonardo')) ||
+      (() => {
+        try {
+          return (
+            localStorage.getItem(OWNER_DEVICE_KEY) === 'true' ||
+            localStorage.getItem('spotplay_is_owner_device_v1') === 'true'
+          );
+        } catch {
+          return false;
+        }
+      })()
+  );
   // Pestaña principal: 'messages' (Chats) o 'activity' (Notificaciones)
   const [mainTab, setMainTab] = useState('messages');
   const [activityFilter, setActivityFilter] = useState('all');
@@ -17,9 +36,15 @@ export default function InboxView({ onOpenChat }) {
       setBroadcasts(loadPersistedBroadcasts());
     };
     window.addEventListener('spotplay_broadcast', handleBroadcastUpdate);
+    window.addEventListener('spotplay_broadcast_updated', handleBroadcastUpdate);
+    window.addEventListener('spotplay_broadcast_deleted', handleBroadcastUpdate);
+    window.addEventListener('spotplay_broadcast_synced', handleBroadcastUpdate);
     window.addEventListener('storage', handleBroadcastUpdate);
     return () => {
       window.removeEventListener('spotplay_broadcast', handleBroadcastUpdate);
+      window.removeEventListener('spotplay_broadcast_updated', handleBroadcastUpdate);
+      window.removeEventListener('spotplay_broadcast_deleted', handleBroadcastUpdate);
+      window.removeEventListener('spotplay_broadcast_synced', handleBroadcastUpdate);
       window.removeEventListener('storage', handleBroadcastUpdate);
     };
   }, []);
@@ -136,33 +161,35 @@ export default function InboxView({ onOpenChat }) {
       {/* ------------------------------------------------------------- */}
       {mainTab === 'messages' && (
         <div className="flex flex-col gap-3">
-          {/* 📢 Banner de Acceso Rápido a Difusión a Toda la Comunidad */}
-          <div
-            onClick={() => onOpenChat({ ...activeChats[0].user, startInBroadcastMode: true })}
-            className="flex items-center justify-between gap-2 p-2.5 sm:p-3 rounded-2xl bg-gradient-to-r from-amber-500/25 via-[#1a1d28] to-[#12141c] border-2 border-amber-400/60 hover:border-amber-400 transition-all cursor-pointer shadow-[0_0_20px_rgba(255,184,0,0.18)] active:scale-[0.98] group"
-          >
-            <div className="flex items-center gap-2.5 min-w-0 flex-1">
-              <div className="w-9 h-9 rounded-xl bg-gradient-to-tr from-amber-400 via-amber-300 to-[#FE2C55] text-black flex items-center justify-center font-black shadow-md shrink-0">
-                <Radio size={18} className="animate-pulse" />
-              </div>
-              <div className="min-w-0 flex-1">
-                <div className="flex items-center gap-1.5 truncate">
-                  <h4 className="text-xs font-black text-amber-300 group-hover:text-amber-200 transition-colors uppercase tracking-wide truncate">
-                    Difusión Masiva
-                  </h4>
-                  <span className="px-1.5 py-0.2 bg-amber-400 text-black rounded text-[8px] font-black shrink-0">
-                    ADMIN
-                  </span>
+          {/* 📢 Banner de Acceso Rápido a Difusión a Toda la Comunidad (Solo Dueño / Admin) */}
+          {canManageBroadcasts && (
+            <div
+              onClick={() => onOpenChat({ ...activeChats[0].user, startInBroadcastMode: true })}
+              className="flex items-center justify-between gap-2 p-2.5 sm:p-3 rounded-2xl bg-gradient-to-r from-amber-500/25 via-[#1a1d28] to-[#12141c] border-2 border-amber-400/60 hover:border-amber-400 transition-all cursor-pointer shadow-[0_0_20px_rgba(255,184,0,0.18)] active:scale-[0.98] group"
+            >
+              <div className="flex items-center gap-2.5 min-w-0 flex-1">
+                <div className="w-9 h-9 rounded-xl bg-gradient-to-tr from-amber-400 via-amber-300 to-[#FE2C55] text-black flex items-center justify-center font-black shadow-md shrink-0">
+                  <Radio size={18} className="animate-pulse" />
                 </div>
-                <p className="text-[10px] text-zinc-300 leading-tight truncate mt-0.5">
-                  Emitir comunicado a la comunidad
-                </p>
+                <div className="min-w-0 flex-1">
+                  <div className="flex items-center gap-1.5 truncate">
+                    <h4 className="text-xs font-black text-amber-300 group-hover:text-amber-200 transition-colors uppercase tracking-wide truncate">
+                      Difusión Masiva
+                    </h4>
+                    <span className="px-1.5 py-0.2 bg-amber-400 text-black rounded text-[8px] font-black shrink-0">
+                      ADMIN
+                    </span>
+                  </div>
+                  <p className="text-[10px] text-zinc-300 leading-tight truncate mt-0.5">
+                    Emitir o editar comunicados oficiales
+                  </p>
+                </div>
               </div>
+              <button className="px-2.5 py-1.5 bg-gradient-to-r from-amber-400 to-[#ffa000] text-black text-[10px] font-black rounded-xl shadow-md shrink-0 group-hover:scale-105 active:scale-95 transition-transform cursor-pointer">
+                Transmitir
+              </button>
             </div>
-            <button className="px-2.5 py-1.5 bg-gradient-to-r from-amber-400 to-[#ffa000] text-black text-[10px] font-black rounded-xl shadow-md shrink-0 group-hover:scale-105 active:scale-95 transition-transform cursor-pointer">
-              Transmitir
-            </button>
-          </div>
+          )}
 
           {/* Barra de Búsqueda rápida de contactos */}
           <div className="relative">

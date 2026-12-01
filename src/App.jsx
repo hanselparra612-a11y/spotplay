@@ -50,6 +50,7 @@ import {
   getDeletedVideoIds,
   markVideoAsDeleted,
   addOfficialBroadcast,
+  subscribeOfficialBroadcasts,
   OWNER_USER_ID,
   OWNER_DEVICE_KEY,
   markAsOwnerDevice,
@@ -240,6 +241,10 @@ export default function App() {
 
   useEffect(() => {
     syncMasterPinFromCloud().catch(() => {});
+    const unsubBcast = subscribeOfficialBroadcasts();
+    return () => {
+      if (unsubBcast) unsubBcast();
+    };
   }, []);
 
   const handleRequestMasterAccess = () => {
@@ -2148,7 +2153,13 @@ export default function App() {
         )}
 
         {/* INBOX VIEW */}
-        {currentTab === 'inbox' && <InboxView onOpenChat={setActiveChatPartner} />}
+        {currentTab === 'inbox' && (
+          <InboxView
+            onOpenChat={setActiveChatPartner}
+            currentUser={currentUser}
+            isMasterAdmin={isMasterAdminAuthenticated}
+          />
+        )}
 
         {/* PROFILE VIEW */}
         {currentTab === 'profile' && (
@@ -2426,6 +2437,7 @@ export default function App() {
         <DirectMessagesDrawer
           isOpen={Boolean(activeChatPartner)}
           chatPartner={activeChatPartner}
+          currentUser={currentUser}
           onClose={() => setActiveChatPartner(null)}
           onBroadcastNotification={handleBroadcastNotification}
           isMasterAdmin={isMasterAdminAuthenticated}

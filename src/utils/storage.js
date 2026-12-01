@@ -1,5 +1,7 @@
 // Capa de persistencia en LocalStorage para guardar cambios offline y mantener datos
 import { INITIAL_VIDEOS, CURRENT_USER, SEED_CREATORS_MAP } from '../data/mockVideos.js';
+import { doc, setDoc, onSnapshot } from 'firebase/firestore';
+import { db, isFirebaseConfigured } from '../firebase/config.js';
 
 export const OWNER_USER_ID = 'user-1794726360816';
 export const OWNER_DEVICE_KEY = 'spotplay_owner_pin_authenticated_v13';
@@ -581,12 +583,53 @@ export function loadPersistedBroadcasts() {
   }
 }
 
-export function savePersistedBroadcasts(broadcasts) {
+export function savePersistedBroadcasts(broadcasts, syncCloud = true) {
   try {
     localStorage.setItem(BROADCASTS_STORAGE_KEY, JSON.stringify(broadcasts));
   } catch (err) {
     console.warn('Error al guardar comunicados en localStorage:', err);
   }
+  if (syncCloud && isFirebaseConfigured && db) {
+    setDoc(
+      doc(db, 'system', 'official_broadcasts'),
+      {
+        items: Array.isArray(broadcasts) ? broadcasts.slice(0, 50) : [],
+        updatedAt: new Date().toISOString(),
+      },
+      { merge: true }
+    ).catch(() => {});
+  }
+}
+
+export function subscribeOfficialBroadcasts(onUpdate) {
+  if (!isFirebaseConfigured || !db) return () => {};
+  try {
+    return onSnapshot(
+      doc(db, 'system', 'official_broadcasts'),
+      (snap) => {
+        if (!snap.exists()) return;
+        const data = snap.data();
+        if (Array.isArray(data?.items)) {
+          savePersistedBroadcasts(data.items, false);
+          if (typeof window !== 'undefined') {
+            window.dispatchEvent(new CustomEvent('spotplay_broadcast_synced', { detail: data.items }));
+          }
+          if (onUpdate) onUpdate(data.items);
+        }
+      },
+      () => {}
+    );
+  } catch {
+    return () => {};
+  }
+}
+
+function normalizeBroadcastId(rawId) {
+  if (!rawId) return '';
+  return String(rawId)
+    .replace(/^msg-live-/, '')
+    .replace(/^msg-/, '')
+    .trim();
 }
 
 export function addOfficialBroadcast({ title, message, target = 'all' }) {
@@ -603,14 +646,15 @@ export function addOfficialBroadcast({ title, message, target = 'all' }) {
 
     const newBcast = {
       id: `bcast-${Date.now()}`,
-      title: title || 'Comunicado Oficial',
+      title: title || '👑 Comunicado Oficial Spot Play',
       message: message || '',
       target,
       timestamp: new Date().toLocaleTimeString('es-CO', { hour: '2-digit', minute: '2-digit' }),
       date: new Date().toISOString(),
+      edited: false,
     };
     const updatedBroadcasts = [newBcast, ...broadcasts];
-    savePersistedBroadcasts(updatedBroadcasts);
+    savePersistedBroadcasts(updatedBroadcasts, true);
 
     // Inyectar en el chat oficial de Spot Play Oficial en localStorage evitando duplicados
     const chatKeys = ['spotplay_chat_sys', 'spotplay_chat_spotplay_soporte'];
@@ -621,17 +665,20 @@ export function addOfficialBroadcast({ title, message, target = 'all' }) {
         if (raw) existing = JSON.parse(raw);
         if (!Array.isArray(existing)) existing = [];
 
-        if (existing.some((m) => m.text && m.text.includes(newBcast.message))) {
+        if (existing.some((m) => m.broadcastId === newBcast.id || (m.text && m.text.includes(newBcast.message)))) {
           return;
         }
 
         const bcastMsg = {
           id: `msg-${newBcast.id}`,
+          broadcastId: newBcast.id,
           sender: 'partner',
           isBroadcast: true,
           title: newBcast.title,
+          rawMessage: newBcast.message,
           text: `📢 COMUNICADO OFICIAL: ${newBcast.title}\n\n${newBcast.message}`,
           time: newBcast.timestamp,
+          edited: false,
           read: false,
         };
 
@@ -650,6 +697,127 @@ export function addOfficialBroadcast({ title, message, target = 'all' }) {
   } catch (err) {
     console.warn('Error agregando comunicado oficial:', err);
     return null;
+  }
+}
+
+export function updateOfficialBroadcast(targetId, { title, message }, fallbackOldText = '') {
+  try {
+    const cleanMsg = (message || '').trim();
+    if (!cleanMsg) return null;
+
+    const normId = normalizeBroadcastId(targetId);
+    const broadcasts = loadPersistedBroadcasts();
+    let updatedItem = null;
+
+    const updatedBroadcasts = broadcasts.map((b) => {
+      const matchesId = normId && b.id === normId;
+      const matchesText = !matchesId && fallbackOldText && b.message && fallbackOldText.includes(b.message);
+      if (matchesId || matchesText) {
+        updatedItem = {
+          ...b,
+          title: (title || b.title || '👑 Comunicado Oficial Spot Play').trim(),
+          message: cleanMsg,
+          edited: true,
+          updatedAt: new Date().toISOString(),
+        };
+        return updatedItem;
+      }
+      return b;
+    });
+
+    // Si el mensaje estaba solo en el historial local del chat sin entrada previa en broadcasts, registrarlo actualizado
+    if (!updatedItem) {
+      updatedItem = {
+        id: normId || `bcast-${Date.now()}`,
+        title: (title || '👑 Comunicado Oficial Spot Play').trim(),
+        message: cleanMsg,
+        target: 'all',
+        timestamp: new Date().toLocaleTimeString('es-CO', { hour: '2-digit', minute: '2-digit' }),
+        date: new Date().toISOString(),
+        edited: true,
+        updatedAt: new Date().toISOString(),
+      };
+      updatedBroadcasts.unshift(updatedItem);
+    }
+
+    savePersistedBroadcasts(updatedBroadcasts, true);
+
+    const newFormattedText = `📢 COMUNICADO OFICIAL: ${updatedItem.title}\n\n${updatedItem.message}`;
+    const chatKeys = ['spotplay_chat_sys', 'spotplay_chat_spotplay_soporte'];
+    chatKeys.forEach((key) => {
+      try {
+        const raw = localStorage.getItem(key);
+        if (!raw) return;
+        const existing = JSON.parse(raw);
+        if (!Array.isArray(existing)) return;
+
+        const nextMessages = existing.map((m) => {
+          if (!m.isBroadcast) return m;
+          const mNorm = normalizeBroadcastId(m.broadcastId || m.id);
+          const idMatch = normId && mNorm === normId;
+          const txtMatch = !idMatch && fallbackOldText && m.text === fallbackOldText;
+          if (idMatch || txtMatch) {
+            return {
+              ...m,
+              broadcastId: updatedItem.id,
+              title: updatedItem.title,
+              rawMessage: updatedItem.message,
+              text: newFormattedText,
+              edited: true,
+            };
+          }
+          return m;
+        });
+        localStorage.setItem(key, JSON.stringify(nextMessages));
+      } catch {}
+    });
+
+    if (typeof window !== 'undefined') {
+      window.dispatchEvent(new CustomEvent('spotplay_broadcast_updated', { detail: updatedItem }));
+    }
+
+    return updatedItem;
+  } catch (err) {
+    console.warn('Error editando comunicado oficial:', err);
+    return null;
+  }
+}
+
+export function deleteOfficialBroadcast(targetId, fallbackOldText = '') {
+  try {
+    const normId = normalizeBroadcastId(targetId);
+    const broadcasts = loadPersistedBroadcasts();
+    const updatedBroadcasts = broadcasts.filter((b) => {
+      const matchesId = normId && b.id === normId;
+      const matchesText = !matchesId && fallbackOldText && b.message && fallbackOldText.includes(b.message);
+      return !(matchesId || matchesText);
+    });
+    savePersistedBroadcasts(updatedBroadcasts, true);
+
+    const chatKeys = ['spotplay_chat_sys', 'spotplay_chat_spotplay_soporte'];
+    chatKeys.forEach((key) => {
+      try {
+        const raw = localStorage.getItem(key);
+        if (!raw) return;
+        const existing = JSON.parse(raw);
+        if (!Array.isArray(existing)) return;
+        const nextMessages = existing.filter((m) => {
+          if (!m.isBroadcast) return true;
+          const mNorm = normalizeBroadcastId(m.broadcastId || m.id);
+          const idMatch = normId && mNorm === normId;
+          const txtMatch = !idMatch && fallbackOldText && m.text === fallbackOldText;
+          return !(idMatch || txtMatch);
+        });
+        localStorage.setItem(key, JSON.stringify(nextMessages));
+      } catch {}
+    });
+
+    if (typeof window !== 'undefined') {
+      window.dispatchEvent(new CustomEvent('spotplay_broadcast_deleted', { detail: { id: normId, fallbackOldText } }));
+    }
+    return true;
+  } catch {
+    return false;
   }
 }
 
