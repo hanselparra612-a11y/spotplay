@@ -220,9 +220,9 @@ export default function CameraRecorder({ isOpen, onClose, onFinishRecording }) {
         const userMediaStream = await navigator.mediaDevices.getUserMedia({
           video: {
             facingMode,
-            width: { ideal: 1080 },
-            height: { ideal: 1920 },
-            frameRate: { ideal: 60, min: 30 },
+            width: { ideal: 720 },
+            height: { ideal: 1280 },
+            frameRate: { ideal: 30 },
             latency: { ideal: 0 },
           },
           audio: {
@@ -256,7 +256,7 @@ export default function CameraRecorder({ isOpen, onClose, onFinishRecording }) {
               facingMode,
               width: { ideal: 720 },
               height: { ideal: 1280 },
-              frameRate: { ideal: 60, min: 30 },
+              frameRate: { ideal: 30 },
               latency: { ideal: 0 },
             },
             audio: {
@@ -422,8 +422,8 @@ export default function CameraRecorder({ isOpen, onClose, onFinishRecording }) {
 
       const options = {
         ...(selectedMime ? { mimeType: selectedMime } : {}),
-        videoBitsPerSecond: 2500000, // 2.5 Mbps: resolución nítida y fluida a 30-60 FPS continuos
-        audioBitsPerSecond: 128000,  // 128 kbps: audio nítido sin desfase
+        videoBitsPerSecond: 1300000, // 1.3 Mbps: Modo Ahorro Extremo nítido en pantalla móvil (reduce peso a la mitad)
+        audioBitsPerSecond: 96000,   // 96 kbps: voz y música claras con mínimo peso
       };
 
       let mediaRecorder;
@@ -513,9 +513,9 @@ export default function CameraRecorder({ isOpen, onClose, onFinishRecording }) {
         userMediaStream = await navigator.mediaDevices.getUserMedia({
           video: {
             facingMode,
-            width: { ideal: 1080 },
-            height: { ideal: 1920 },
-            frameRate: { ideal: 60, min: 30 },
+            width: { ideal: 720 },
+            height: { ideal: 1280 },
+            frameRate: { ideal: 30 },
             latency: { ideal: 0 },
           },
           audio: {
@@ -1112,7 +1112,7 @@ export default function CameraRecorder({ isOpen, onClose, onFinishRecording }) {
               {/* Duration selector pills (15s | 30s | 60s | 90s | 2m) */}
               {!isRecording && (
                 <div className="flex items-center gap-1.5 mb-4 bg-black/60 backdrop-blur-md px-2 py-1 rounded-full border border-white/15 shadow-lg">
-                  {[15, 30, 60, 90, 120].map((dur) => (
+                  {[15, 30, 60].map((dur) => (
                     <button
                       key={dur}
                       onClick={() => setDurationMode(dur)}
@@ -1122,7 +1122,7 @@ export default function CameraRecorder({ isOpen, onClose, onFinishRecording }) {
                           : 'text-zinc-400 hover:text-white'
                       }`}
                     >
-                      {dur === 60 ? '60s' : dur === 90 ? '90s' : dur === 120 ? '2m' : `${dur}s`}
+                      {`${dur}s`}
                     </button>
                   ))}
                 </div>

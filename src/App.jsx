@@ -1962,11 +1962,11 @@ export default function App() {
                       preloadMode={
                         activeVideoIndex === index
                           ? 'auto'
-                          : Math.abs(activeVideoIndex - index) === 1
+                          : index === activeVideoIndex + 1
                           ? 'metadata'
                           : 'none'
                       }
-                      shouldMountMedia={Math.abs(activeVideoIndex - index) <= 2}
+                      shouldMountMedia={index === activeVideoIndex || index === activeVideoIndex + 1}
                       isMuted={isMuted}
                       onToggleMute={() => setIsMuted((prev) => !prev)}
                       onToggleLike={handleToggleLike}

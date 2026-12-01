@@ -157,15 +157,15 @@ export default function UploadModal({
       return;
     }
 
-    // 🔒 Límite de seguridad de 50 MB para garantizar subida fluida y evitar costos excesivos de nube
-    const MAX_MB = 50;
+    // 🔒 Modo Ahorro Extremo: Límite inteligente de 25 MB y 60 segundos para carga instantánea y mínimo consumo de nube
+    const MAX_MB = 25;
     if (file.size > MAX_MB * 1024 * 1024) {
-      alert(`⚠️ Este video pesa ${(file.size / (1024 * 1024)).toFixed(1)} MB.\nEl límite recomendado en Spot Play es de hasta ${MAX_MB} MB (aprox. hasta 2 minutos de video). Por favor recorta o comprime el video antes de subirlo.`);
+      alert(`⚠️ Este video pesa ${(file.size / (1024 * 1024)).toFixed(1)} MB.\nEn Spot Play los videos cortos tienen un máximo de ${MAX_MB} MB (hasta 60 segundos) para cargar al instante sin gastar datos de más. Por favor recorta o comprime el video.`);
       e.target.value = '';
       return;
     }
 
-    // ⏱️ Validación de duración de video (hasta 2 minutos / 120s con margen de 125s)
+    // ⏱️ Validación de duración de video corto (hasta 60 segundos, con margen de 65s)
     try {
       const tempVideo = document.createElement('video');
       tempVideo.preload = 'metadata';
@@ -173,8 +173,8 @@ export default function UploadModal({
       tempVideo.src = tempUrl;
       tempVideo.onloadedmetadata = () => {
         URL.revokeObjectURL(tempUrl);
-        if (tempVideo.duration > 125) {
-          alert(`⏱️ El video dura ${(tempVideo.duration / 60).toFixed(1)} minutos (${Math.round(tempVideo.duration)}s).\nPara una mejor experiencia móvil en Spot Play, la duración máxima permitida es de 2 minutos (120 segundos).`);
+        if (tempVideo.duration > 65) {
+          alert(`⏱️ El video dura ${Math.round(tempVideo.duration)} segundos.\nEn Spot Play la duración máxima es de 60 segundos (1 minuto) para máxima velocidad y ahorro de datos.`);
           if (fileInputRef.current) fileInputRef.current.value = '';
           setVideoFile(null);
           setVideoBlob(null);

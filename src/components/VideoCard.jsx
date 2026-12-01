@@ -22,6 +22,7 @@ import {
 import { formatNumber, formatTime, formatCOP, normalizeWhatsAppNumber, normalizeTelegramUser, getTelegramLink, buildProductOrderMessage } from '../utils/format';
 import { resolveMediaUrl, getAutoVideoThumbnail } from '../utils/apiUrl';
 import { getVideoBlobFromIndexedDB } from '../utils/videoDB';
+import { getCachedVideoUrl, warmCacheAfterWatch } from '../utils/videoCache';
 import { CURRENT_USER } from '../data/mockVideos';
 
 function VideoCard({
@@ -147,12 +148,32 @@ function VideoCard({
           }
         })
         .catch(() => {});
+    } else if (initialSrc && initialSrc.startsWith('http')) {
+      // 💰 Modo Ahorro Extremo: Si este video ya se vio antes en el dispositivo, reproducirlo desde caché local (0 gasto de banda ancha)
+      getCachedVideoUrl(initialSrc)
+        .then((cachedBlobUrl) => {
+          if (isMounted && cachedBlobUrl) {
+            setVideoSrc(cachedBlobUrl);
+          }
+        })
+        .catch(() => {});
     }
 
     return () => {
       isMounted = false;
     };
   }, [video.id, video.videoUrl]);
+
+  // 💰 Guardar en caché local del celular tras 2.5s de visualización real (evita recargas repetidas en bucle)
+  useEffect(() => {
+    if (!isActive) return;
+    const remoteUrl = resolveMediaUrl(video.videoUrl);
+    if (!remoteUrl || !remoteUrl.startsWith('http')) return;
+    const cacheTimer = setTimeout(() => {
+      warmCacheAfterWatch(remoteUrl);
+    }, 2500);
+    return () => clearTimeout(cacheTimer);
+  }, [isActive, video.videoUrl]);
 
   const [isScrubbing, setIsScrubbing] = useState(false);
   const [scrubTime, setScrubTime] = useState(0);

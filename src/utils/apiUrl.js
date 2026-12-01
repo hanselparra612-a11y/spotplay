@@ -14,12 +14,12 @@ export function getApiUrl(path = '') {
   return path;
 }
 
-// 🚀 Genera automáticamente una miniatura ultraligera del primer fotograma (80 KB) si el video está en Cloudinary
+// 🚀 Genera automáticamente una miniatura ultraligera del primer fotograma (~35 KB) si el video está en Cloudinary
 export function getAutoVideoThumbnail(videoUrl) {
   if (!videoUrl || typeof videoUrl !== 'string') return '';
   if (videoUrl.includes('res.cloudinary.com') && videoUrl.includes('/video/upload/')) {
     return videoUrl
-      .replace('/video/upload/', '/video/upload/so_0,w_720,q_auto,f_auto/')
+      .replace('/video/upload/', '/video/upload/so_0,w_480,c_limit,q_auto:eco,f_auto/')
       .replace(/\.(mp4|mov|webm|mkv)$/i, '.jpg');
   }
   return '';
@@ -36,12 +36,13 @@ export function resolveMediaUrl(url = '') {
     finalUrl = `${BACKEND_URL}${cleanPath}`;
   }
 
-  // 🚀 Optimización dinámica al vuelo para Cloudinary: reduce videos de 20MB a 3MB y acelera 5x
+  // 💰 MODO AHORRO EXTREMO DE BANDA ANCHA:
+  // Entrega vertical móvil optimizada (540p eco, máx ~1.2 Mbps), bajando videos de 20MB a ~1.2MB sin perder nitidez en celular
   if (typeof finalUrl === 'string' && finalUrl.includes('res.cloudinary.com')) {
     if (finalUrl.includes('/video/upload/') && !finalUrl.includes('/q_auto')) {
-      finalUrl = finalUrl.replace('/video/upload/', '/video/upload/q_auto,w_720,vc_h264/');
+      finalUrl = finalUrl.replace('/video/upload/', '/video/upload/q_auto:eco,w_540,c_limit,vc_h264,br_1200k/');
     } else if (finalUrl.includes('/image/upload/') && !finalUrl.includes('/q_auto')) {
-      finalUrl = finalUrl.replace('/image/upload/', '/image/upload/q_auto,f_auto,w_500,c_limit/');
+      finalUrl = finalUrl.replace('/image/upload/', '/image/upload/q_auto:eco,f_auto,w_420,c_limit/');
     }
   }
 
