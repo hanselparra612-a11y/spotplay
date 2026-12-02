@@ -412,90 +412,93 @@ function VideoCard({
       onPointerMove={resetIdleTimer}
       onTouchStart={resetIdleTimer}
     >
-      {/* 🎬 Poster Suave Absoluto en Alta Resolución (Elimina el salto de pantalla negra entre videos) */}
-      {posterUrl && (
-        <img
-          src={posterUrl}
-          alt="Vista previa video"
-          className={`absolute inset-0 w-full h-full object-cover pointer-events-none z-[2] transition-opacity duration-300 ${
-            isFrameReady && !hasPlaybackError ? 'opacity-0 pointer-events-none' : 'opacity-100'
-          }`}
-          loading="eager"
-        />
-      )}
+      {/* 🎯 Escenario Visual Inteligente Estilo TikTok (Cero zoom forzado: vertical llena el ancho y horizontal/cuadrado queda en cajón centrado) */}
+      <div className="absolute inset-x-0 top-0 bottom-[max(62px,calc(env(safe-area-inset-bottom,8px)+54px))] bg-black flex items-center justify-center overflow-hidden">
+        {/* 🎬 Poster Suave en Encuadre Completo */}
+        {posterUrl && (
+          <img
+            src={posterUrl}
+            alt="Vista previa video"
+            className={`absolute inset-0 w-full h-full object-contain pointer-events-none z-[2] transition-opacity duration-300 ${
+              isFrameReady && !hasPlaybackError ? 'opacity-0 pointer-events-none' : 'opacity-100'
+            }`}
+            loading="eager"
+          />
+        )}
 
-      {/* Video Element con loop nativo en GPU y Preload Inteligente */}
-      <video
-        ref={videoRef}
-        src={shouldMountMedia && videoSrc ? videoSrc : undefined}
-        poster={posterUrl || undefined}
-        className="w-full h-full object-cover cursor-pointer z-[1]"
-        style={{ transform: 'translateZ(0)', willChange: 'transform' }}
-        autoPlay={isActive}
-        playsInline
-        webkit-playsinline="true"
-        loop
-        preload={preloadMode}
-        muted={!isActive || isMuted}
-        controls={false}
-        controlsList="nodownload nofullscreen noremoteplayback"
-        disablePictureInPicture
-        disableRemotePlayback
-        onWaiting={() => setIsBuffering(true)}
-        onPlaying={() => {
-          setIsBuffering(false);
-          setIsFrameReady(true);
-          setHasPlaybackError(false);
-          if (videoRef.current) {
-            videoRef.current.playbackRate = 1.0;
-          }
-        }}
-        onCanPlay={() => {
-          setIsBuffering(false);
-          if (videoRef.current) {
-            videoRef.current.playbackRate = 1.0;
-          }
-        }}
-        onLoadedData={() => {
-          setIsBuffering(false);
-          if (isActive) setIsFrameReady(true);
-          if (videoRef.current) {
-            videoRef.current.playbackRate = 1.0;
-          }
-        }}
-        onTimeUpdate={handleTimeUpdate}
-        onLoadedMetadata={(e) => {
-          setIsBuffering(false);
-          if (e.target.duration) {
-            setVideoDuration(e.target.duration);
-          }
-        }}
-        onClick={handleVideoClick}
-        onError={(err) => {
-          setIsBuffering(false);
-          console.warn('Playback error on video:', video.id, err);
-          // Intentar recuperación binaria inmediata desde IndexedDB
-          getVideoBlobFromIndexedDB(video.id)
-            .then((blob) => {
-              if (blob) {
-                const freshBlobUrl = URL.createObjectURL(blob);
-                setVideoSrc(freshBlobUrl);
-              } else {
+        {/* Video Element con Encuadre Completo Inteligente (object-contain) y loop nativo en GPU */}
+        <video
+          ref={videoRef}
+          src={shouldMountMedia && videoSrc ? videoSrc : undefined}
+          poster={posterUrl || undefined}
+          className="w-full h-full object-contain cursor-pointer z-[1]"
+          style={{ transform: 'translateZ(0)', willChange: 'transform' }}
+          autoPlay={isActive}
+          playsInline
+          webkit-playsinline="true"
+          loop
+          preload={preloadMode}
+          muted={!isActive || isMuted}
+          controls={false}
+          controlsList="nodownload nofullscreen noremoteplayback"
+          disablePictureInPicture
+          disableRemotePlayback
+          onWaiting={() => setIsBuffering(true)}
+          onPlaying={() => {
+            setIsBuffering(false);
+            setIsFrameReady(true);
+            setHasPlaybackError(false);
+            if (videoRef.current) {
+              videoRef.current.playbackRate = 1.0;
+            }
+          }}
+          onCanPlay={() => {
+            setIsBuffering(false);
+            if (videoRef.current) {
+              videoRef.current.playbackRate = 1.0;
+            }
+          }}
+          onLoadedData={() => {
+            setIsBuffering(false);
+            if (isActive) setIsFrameReady(true);
+            if (videoRef.current) {
+              videoRef.current.playbackRate = 1.0;
+            }
+          }}
+          onTimeUpdate={handleTimeUpdate}
+          onLoadedMetadata={(e) => {
+            setIsBuffering(false);
+            if (e.target.duration) {
+              setVideoDuration(e.target.duration);
+            }
+          }}
+          onClick={handleVideoClick}
+          onError={(err) => {
+            setIsBuffering(false);
+            console.warn('Playback error on video:', video.id, err);
+            // Intentar recuperación binaria inmediata desde IndexedDB
+            getVideoBlobFromIndexedDB(video.id)
+              .then((blob) => {
+                if (blob) {
+                  const freshBlobUrl = URL.createObjectURL(blob);
+                  setVideoSrc(freshBlobUrl);
+                } else {
+                  setHasPlaybackError(true);
+                }
+              })
+              .catch(() => {
                 setHasPlaybackError(true);
-              }
-            })
-            .catch(() => {
-              setHasPlaybackError(true);
-            });
-        }}
-        onEnded={() => {
-          const vid = videoRef.current;
-          if (vid && isActive) {
-            vid.currentTime = 0;
-            vid.play().catch(() => {});
-          }
-        }}
-      />
+              });
+          }}
+          onEnded={() => {
+            const vid = videoRef.current;
+            if (vid && isActive) {
+              vid.currentTime = 0;
+              vid.play().catch(() => {});
+            }
+          }}
+        />
+      </div>
 
       {/* ⚠️ Alerta suave si un video no tiene archivo reproducible */}
       {hasPlaybackError && isActive && (

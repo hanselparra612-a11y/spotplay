@@ -590,7 +590,7 @@ export default function UploadModal({
                 <video
                   ref={uploadVideoRef}
                   src={videoPreview}
-                  className="w-full h-full object-cover"
+                  className="w-full h-full object-contain"
                   autoPlay
                   playsInline
                   muted={isUploadMuted}
