@@ -213,15 +213,15 @@ export default function UploadModal({
       return;
     }
 
-    // 🔒 Modo Ahorro Extremo: Límite inteligente de 25 MB y 60 segundos para carga instantánea y mínimo consumo de nube
-    const MAX_MB = 25;
+    // 🔒 Admisión de Galería HD hasta 2 minutos reales (soporta archivos nativos 1080p/4K de cámara hasta 280 MB vía Cloudflare R2)
+    const MAX_MB = 280;
     if (file.size > MAX_MB * 1024 * 1024) {
-      alert(`⚠️ Este video pesa ${(file.size / (1024 * 1024)).toFixed(1)} MB.\nEn Spot Play los videos cortos tienen un máximo de ${MAX_MB} MB (hasta 60 segundos) para cargar al instante sin gastar datos de más. Por favor recorta o comprime el video.`);
+      alert(`⚠️ Este video pesa ${(file.size / (1024 * 1024)).toFixed(1)} MB.\nEl tamaño máximo permitido es de ${MAX_MB} MB (hasta 2 minutos de duración).`);
       e.target.value = '';
       return;
     }
 
-    // ⏱️ Validación de duración de video corto (hasta 60 segundos, con margen de 65s)
+    // ⏱️ Validación de duración: hasta 2 minutos reales (120 segundos, con margen técnico de 124s por redondeo de cámara)
     try {
       const tempVideo = document.createElement('video');
       tempVideo.preload = 'metadata';
@@ -229,8 +229,10 @@ export default function UploadModal({
       tempVideo.src = tempUrl;
       tempVideo.onloadedmetadata = () => {
         URL.revokeObjectURL(tempUrl);
-        if (tempVideo.duration > 65) {
-          alert(`⏱️ El video dura ${Math.round(tempVideo.duration)} segundos.\nEn Spot Play la duración máxima es de 60 segundos (1 minuto) para máxima velocidad y ahorro de datos.`);
+        if (tempVideo.duration > 124) {
+          const mins = Math.floor(tempVideo.duration / 60);
+          const secs = Math.round(tempVideo.duration % 60);
+          alert(`⏱️ Este video dura ${mins}m ${secs}s.\nEn Spot Play la duración máxima es de 2 minutos (120 segundos) para mantener el feed ágil y fluido.`);
           if (fileInputRef.current) fileInputRef.current.value = '';
           setVideoFile(null);
           setVideoBlob(null);
@@ -679,7 +681,7 @@ export default function UploadModal({
                     📱 9:16 Vertical
                   </span>
                   <span className="px-2 py-0.5 rounded-full bg-white/5 border border-white/10 text-[9px] font-bold text-emerald-300">
-                    ⚡ HD 1080p
+                    ⏱️ Hasta 2 min
                   </span>
                   <span className="px-2 py-0.5 rounded-full bg-white/5 border border-white/10 text-[9px] font-bold text-cyan-300">
                     🎵 Sonido Estéreo

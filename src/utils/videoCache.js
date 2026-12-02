@@ -5,9 +5,9 @@
  */
 
 const VIDEO_CACHE_NAME = 'spotplay-video-eco-v1';
-const MAX_DISK_VIDEOS = 25;
-const MAX_RAM_BLOBS = 8;
-const MAX_CACHEABLE_BYTES = 12 * 1024 * 1024; // Máx 12 MB por video cacheado
+const MAX_DISK_VIDEOS = 20;
+const MAX_RAM_BLOBS = 6;
+const MAX_CACHEABLE_BYTES = 35 * 1024 * 1024; // Máx 35 MB por video cacheado en teléfono
 
 const ramBlobUrls = new Map(); // remoteUrl -> blobUrl
 const inFlightWarmups = new Set();
@@ -96,7 +96,10 @@ export async function warmCacheAfterWatch(remoteUrl) {
     if (!response || !response.ok || response.status !== 200) return;
 
     const contentLength = Number(response.headers.get('content-length') || 0);
-    if (contentLength > MAX_CACHEABLE_BYTES) return;
+    if (contentLength > MAX_CACHEABLE_BYTES) {
+      try { response.body?.cancel(); } catch {}
+      return;
+    }
 
     const cloned = response.clone();
     const blob = await response.blob();

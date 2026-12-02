@@ -35,7 +35,7 @@ export default function CameraRecorder({ isOpen, onClose, onFinishRecording }) {
   const [showFiltersMenu, setShowFiltersMenu] = useState(false);
   const [showSoundsMenu, setShowSoundsMenu] = useState(false);
   const [selectedSound, setSelectedSound] = useState(null);
-  const [durationMode, setDurationMode] = useState(15); // 15s | 30s | 60s
+  const [durationMode, setDurationMode] = useState(60); // 15s | 30s | 60s | 120s (2m)
   const [recordingSeconds, setRecordingSeconds] = useState(0);
   const [countdown, setCountdown] = useState(null);
   const [countdownSetting, setCountdownSetting] = useState(0); // 0 (grabación instantánea al pulsar el botón estilo TikTok) | 3s | 10s
@@ -1109,20 +1109,26 @@ export default function CameraRecorder({ isOpen, onClose, onFinishRecording }) {
           ) : (
             /* RECORDING CONTROLS */
             <>
-              {/* Duration selector pills (15s | 30s | 60s | 90s | 2m) */}
+              {/* Duration selector pills (15s | 30s | 60s | 2m) */}
               {!isRecording && (
                 <div className="flex items-center gap-1.5 mb-4 bg-black/60 backdrop-blur-md px-2 py-1 rounded-full border border-white/15 shadow-lg">
-                  {[15, 30, 60].map((dur) => (
+                  {[
+                    { sec: 15, label: '15s' },
+                    { sec: 30, label: '30s' },
+                    { sec: 60, label: '60s' },
+                    { sec: 120, label: '2m' },
+                  ].map((item) => (
                     <button
-                      key={dur}
-                      onClick={() => setDurationMode(dur)}
-                      className={`px-2.5 py-1 rounded-full text-xs font-bold transition-all ${
-                        durationMode === dur
+                      key={item.sec}
+                      type="button"
+                      onClick={() => setDurationMode(item.sec)}
+                      className={`px-2.5 py-1 rounded-full text-xs font-bold transition-all cursor-pointer ${
+                        durationMode === item.sec
                           ? 'bg-[#ffb800] text-black shadow-md scale-105'
                           : 'text-zinc-400 hover:text-white'
                       }`}
                     >
-                      {`${dur}s`}
+                      {item.label}
                     </button>
                   ))}
                 </div>
