@@ -1,5 +1,5 @@
 // Service Worker de Spot Play: Pantalla Completa PWA + Modo Ahorro Extremo para Miniaturas
-const CACHE_NAME = 'spotplay-cache-v17';
+const CACHE_NAME = 'spotplay-cache-v18';
 const THUMB_CACHE = 'spotplay-thumbs-eco-v1';
 const MAX_THUMBS = 80;
 
