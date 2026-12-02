@@ -199,6 +199,46 @@ export function trackRewardedAdCompletion() {
   }
 }
 
+let lastInterstitialShownAt = 0;
+const MIN_INTERSTITIAL_GAP_MS = 60 * 1000; // Mínimo 60s entre intersticiales (100% política AdMob anti-spam)
+
+/**
+ * Muestra un Anuncio Intersticial Nativo real vía @capacitor-community/admob en Android APK
+ * cuando el usuario llega a una pausa del feed (cada 6 videos), respetando cooldown mínimo de 60s.
+ */
+export async function tryShowNativeInterstitialAd() {
+  if (!isNativePlatform()) {
+    return { shown: false };
+  }
+
+  const now = Date.now();
+  if (now - lastInterstitialShownAt < MIN_INTERSTITIAL_GAP_MS) {
+    return { shown: false, reason: 'cooldown' };
+  }
+
+  try {
+    await initializeAdMob();
+    const config = loadAdMobConfig();
+    if (config.isInterstitialEnabled === false) {
+      return { shown: false, reason: 'disabled' };
+    }
+    const adId = config?.adUnits?.interstitialId || DEFAULT_ADMOB_CONFIG.adUnits.interstitialId;
+
+    await AdMob.prepareInterstitial({
+      adId,
+      isTesting: Boolean(config.isTestMode),
+    });
+
+    await AdMob.showInterstitial();
+    lastInterstitialShownAt = Date.now();
+    trackAdImpression();
+    return { shown: true };
+  } catch (err) {
+    console.warn('AdMob Interstitial nativo sin inventario temporal:', err);
+    return { shown: false };
+  }
+}
+
 /**
  * Ejecuta un Anuncio Bonificado Nativo (Rewarded Video) en Android APK vía @capacitor-community/admob.
  * Devuelve `{ nativeCompleted: true }` si AdMob nativo mostró y completó la recompensa,
