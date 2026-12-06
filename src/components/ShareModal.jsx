@@ -30,7 +30,7 @@ export default function ShareModal({
   // Construir URL limpia del video con soporte Open Graph para WhatsApp y Redes Sociales
   const origin = typeof window !== 'undefined' && window.location.origin
     ? window.location.origin
-    : 'https://spotplay-lime.vercel.app';
+    : 'https://www.spotplayapp.com';
 
   const authorName = video.author?.username || video.author?.name || 'Creador';
   const videoDesc = video.description || 'Mira este video en Spot Play';

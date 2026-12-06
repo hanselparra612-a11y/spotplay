@@ -1,5 +1,5 @@
 const VITRINA_ORIGIN = (
-  process.env.VITRINA_PUBLIC_URL || 'https://web-production-14bb4f16.up.railway.app'
+  process.env.VITRINA_PUBLIC_URL || 'https://vitrina.spotplayapp.com'
 ).replace(/\/+$/, '');
 
 export default async function handler(req, res) {

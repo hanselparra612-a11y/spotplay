@@ -17,9 +17,9 @@ export default function VitrinaView({
   const [iframeKey, setIframeKey] = useState(1);
   const iframeRef = useRef(null);
 
-  // URL oficial de Spot Vitrina (en producción viene de VITE_VITRINA_URL o servidor 24/7 en Railway)
+  // URL oficial de Spot Vitrina (en producción viene de VITE_VITRINA_URL o dominio propio unificado)
   const configuredVitrinaUrl = (
-    import.meta.env.VITE_VITRINA_URL || 'https://web-production-14bb4f16.up.railway.app'
+    import.meta.env.VITE_VITRINA_URL || 'https://vitrina.spotplayapp.com'
   ).replace(/\/+$/, '') + '/';
 
   // Escuchar mensajes nativos de Vitrina (retorno al feed, autenticación y puente universal de compartir/copiar)
@@ -200,7 +200,7 @@ export default function VitrinaView({
   params.set('v', '30.8');
   params.set('embedded', '1');
   if (typeof window !== 'undefined') {
-    const origin = isNative ? 'https://spotplay-lime.vercel.app' : window.location.origin;
+    const origin = isNative ? 'https://www.spotplayapp.com' : window.location.origin;
     params.set('spotplay_origin', origin);
   }
 

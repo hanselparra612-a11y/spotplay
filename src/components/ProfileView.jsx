@@ -282,7 +282,7 @@ export default function ProfileView({
                 onOpenShareApp();
                 return;
               }
-              const profileUrl = window.location.origin || 'https://spotplay-lime.vercel.app';
+              const profileUrl = window.location.origin || 'https://www.spotplayapp.com';
               if (navigator.share) {
                 navigator.share({
                   title: `@${currentUser.username} en Spot Play`,

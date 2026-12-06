@@ -1,10 +1,10 @@
 const VITRINA_ORIGIN = (
-  process.env.VITRINA_PUBLIC_URL || 'https://web-production-14bb4f16.up.railway.app'
+  process.env.VITRINA_PUBLIC_URL || 'https://vitrina.spotplayapp.com'
 ).replace(/\/+$/, '');
 
 export default async function handler(req, res) {
   const { id = '', t = '', a = '', d = '', p = '', pr = '' } = req.query || {};
-  const origin = 'https://spotplay-lime.vercel.app';
+  const origin = 'https://www.spotplayapp.com';
   const videoId = String(id || '').trim();
   const isVitrinaProduct = videoId.startsWith('vid-') || Boolean(p);
 

@@ -64,7 +64,7 @@ export function buildProductOrderMessage(product, video) {
   // Detección de origen público para previsualización enriquecida con miniatura Open Graph en WhatsApp y Telegram
   const origin = typeof window !== 'undefined' && !window.location.hostname.includes('localhost') && !window.location.hostname.includes('127.0.0.1')
     ? window.location.origin
-    : 'https://spotplay-lime.vercel.app';
+    : 'https://www.spotplayapp.com';
 
   const videoId = video?.id || '';
 

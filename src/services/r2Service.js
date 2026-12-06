@@ -1,6 +1,6 @@
 import { isNativeApp } from '../utils/apiUrl';
 
-const VERCEL_PROD_ORIGIN = 'https://spotplay-lime.vercel.app';
+const VERCEL_PROD_ORIGIN = 'https://www.spotplayapp.com';
 
 function getPresignEndpoint() {
   if (isNativeApp()) {

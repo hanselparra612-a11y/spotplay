@@ -162,7 +162,7 @@ export default function CreatorProfileView({
         <div className="flex items-center gap-1.5">
           <button
             onClick={async () => {
-              const appOrigin = window.location.origin || 'https://spotplay-lime.vercel.app';
+              const appOrigin = window.location.origin || 'https://www.spotplayapp.com';
               const shareText = `🎬 Mira los videos de @${creator.username} en Spot Play:\n${appOrigin}`;
               if (navigator.share) {
                 try {
