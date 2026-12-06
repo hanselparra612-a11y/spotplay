@@ -1,49 +1,44 @@
 {
   "version": 2,
-  "rewrites": [
+  "routes": [
     {
-      "source": "/v/:id",
-      "destination": "/api/v?id=:id"
+      "src": "/v/(.*)",
+      "dest": "/api/v?id=$1"
     },
     {
-      "source": "/",
+      "src": "^/$",
       "has": [
         {
           "type": "host",
           "value": "web.spotplayapp.com"
         }
       ],
-      "destination": "/web/index.html"
+      "dest": "/web/index.html"
     },
     {
-      "source": "/",
+      "src": "^/$",
       "has": [
         {
           "type": "host",
           "value": "blog.spotplayapp.com"
         }
       ],
-      "destination": "/blog/index.html"
+      "dest": "/blog/index.html"
     },
     {
-      "source": "/web",
-      "destination": "/web/index.html"
+      "src": "^/web/?$",
+      "dest": "/web/index.html"
     },
     {
-      "source": "/web/",
-      "destination": "/web/index.html"
+      "src": "^/blog/?$",
+      "dest": "/blog/index.html"
     },
     {
-      "source": "/blog",
-      "destination": "/blog/index.html"
+      "handle": "filesystem"
     },
     {
-      "source": "/blog/",
-      "destination": "/blog/index.html"
-    },
-    {
-      "source": "/((?!api/|web/|blog/|qr/|vitrinaspot/).*)",
-      "destination": "/index.html"
+      "src": "/((?!api/|web/|blog/|qr/|vitrinaspot/).*)",
+      "dest": "/index.html"
     }
   ]
 }
