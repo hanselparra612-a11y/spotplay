@@ -11,7 +11,7 @@ import UploadModal from './components/UploadModal';
 import AudioDetailModal from './components/AudioDetailModal';
 import CreatorProfileView from './components/CreatorProfileView';
 import EditProfileModal from './components/EditProfileModal';
-import { syncUserProfileToFirestore } from './firebase/authService';
+import { syncUserProfileToFirestore, fetchUserProfileFromFirestore } from './firebase/authService';
 import EditVideoModal from './components/EditVideoModal';
 import { initializeAdMob, loadAdMobConfig } from './services/admobService';
 import DirectMessagesDrawer from './components/DirectMessagesDrawer';
@@ -687,6 +687,32 @@ export default function App() {
   // 👥 Sincronización en tiempo real de Seguidores y Seguidos del usuario en sesión
   useEffect(() => {
     if (!currentUser || currentUser.id === 'guest') return;
+
+    // Traer última foto/nombre/bio guardados en Firestore para este usuario
+    fetchUserProfileFromFirestore(currentUser.id).then((cloudProfile) => {
+      if (!cloudProfile) return;
+      setCurrentUser((prev) => {
+        if (!prev || prev.id !== cloudProfile.id) return prev;
+        const merged = {
+          ...prev,
+          name: cloudProfile.name || prev.name,
+          username: cloudProfile.username || prev.username,
+          avatar: cloudProfile.avatar || prev.avatar,
+          bio: cloudProfile.bio || prev.bio,
+          email: cloudProfile.email || prev.email,
+        };
+        if (
+          merged.avatar === prev.avatar &&
+          merged.name === prev.name &&
+          merged.username === prev.username &&
+          merged.bio === prev.bio
+        ) {
+          return prev;
+        }
+        savePersistedUser(merged);
+        return merged;
+      });
+    });
 
     const unsubFollowers = subscribeUserFollowers(currentUser.id, currentUser.username, (followersCount) => {
       setCurrentUser((prev) => {

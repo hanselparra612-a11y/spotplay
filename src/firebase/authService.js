@@ -95,6 +95,19 @@ export async function syncUserProfileToFirestore(userProfile) {
   }
 }
 
+export async function fetchUserProfileFromFirestore(userId) {
+  if (!db || !userId || userId === 'guest') return null;
+  try {
+    const snap = await getDoc(doc(db, 'users', userId));
+    if (snap.exists()) {
+      return { id: snap.id, ...snap.data() };
+    }
+  } catch (err) {
+    console.warn('⚠️ Error consultando perfil en Firestore:', err);
+  }
+  return null;
+}
+
 /**
  * 🔑 Iniciar sesión con Correo y Contraseña
  */
