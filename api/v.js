@@ -91,9 +91,7 @@ export default async function handler(req, res) {
     const pricePart = price ? ` (${price})` : '';
     const storePart = author ? ` - ${author}` : ' · Spot Vitrina';
     title = `🛍️ ${cleanProd}${pricePart}${storePart}`;
-    desc =
-      customDesc ||
-      `Mira las fotos reales de ${cleanProd} en Spot Vitrina y haz tu pedido directo por WhatsApp sin intermediarios.`;
+    desc = customDesc || 'Spot Vitrina · spotplayapp.com';
   } else if (!title) {
     title = author ? `🎬 Mira el video de @${author} en Spot Play` : '🎬 Mira este video en Spot Play';
   }
