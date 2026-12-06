@@ -197,6 +197,19 @@ export default function EditProfileModal({ isOpen, onClose, currentUser, onSave 
             </div>
           </div>
 
+          {/* Correo vinculado */}
+          <div>
+            <label className="block text-[11px] font-semibold text-zinc-400 uppercase tracking-wider mb-1">
+              Correo de la cuenta
+            </label>
+            <input
+              type="text"
+              value={currentUser?.email || 'Sin correo registrado (perfil local)'}
+              readOnly
+              className="w-full bg-[#15161a] border border-white/10 rounded-xl px-3 py-2 text-zinc-400 text-xs select-all cursor-default focus:outline-none"
+            />
+          </div>
+
           {/* Nombre */}
           <div>
             <label className="block text-[11px] font-semibold text-zinc-400 uppercase tracking-wider mb-1">

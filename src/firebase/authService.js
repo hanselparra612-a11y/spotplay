@@ -13,7 +13,7 @@ import {
   onAuthStateChanged,
   updateProfile,
 } from 'firebase/auth';
-import { doc, setDoc, getDoc, serverTimestamp } from 'firebase/firestore';
+import { doc, setDoc, getDoc, collection, query, where, getDocs, serverTimestamp } from 'firebase/firestore';
 import { auth, db, isFirebaseConfigured } from './config';
 
 const googleProvider = new GoogleAuthProvider();
@@ -127,6 +127,26 @@ export async function loginWithFirebase({ email, password }) {
     }
   } catch (err) {
     if (err.message === 'Contraseña incorrecta') throw err;
+  }
+
+  // Verificamos si existe en Firestore por correo (permite entrar desde cualquier dominio o celular)
+  if (db) {
+    try {
+      const q = query(collection(db, 'users'), where('email', '==', cleanEmail));
+      const snap = await getDocs(q);
+      if (!snap.empty) {
+        const docSnap = snap.docs[0];
+        const cloudUser = { id: docSnap.id, ...docSnap.data() };
+        try {
+          const existingUsers = JSON.parse(localStorage.getItem('spotplay_registered_users_v1') || '{}');
+          existingUsers[cleanEmail] = { ...cloudUser, password };
+          localStorage.setItem('spotplay_registered_users_v1', JSON.stringify(existingUsers));
+        } catch (e) {}
+        return cloudUser;
+      }
+    } catch (err) {
+      console.warn('⚠️ Error consultando perfil en Firestore por correo:', err);
+    }
   }
 
   // Si no está registrado aún, lo registramos automáticamente para no bloquearlo
