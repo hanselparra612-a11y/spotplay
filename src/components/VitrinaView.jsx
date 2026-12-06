@@ -1,6 +1,7 @@
 import React, { useState, useEffect, useRef, useCallback } from 'react';
 import { Capacitor } from '@capacitor/core';
 import { ArrowLeft, Store } from 'lucide-react';
+import { tryShowNativeInterstitialAd } from '../services/admobService';
 
 export default function VitrinaView({
   currentUser,
@@ -99,6 +100,10 @@ export default function VitrinaView({
 
       if (event.data && event.data.type === 'SPOTPLAY_OPEN_ADMIN') {
         if (onReturnToAdmin) onReturnToAdmin();
+      }
+
+      if (event.data && event.data.type === 'SPOTPLAY_TRIGGER_ADMOB_INTERSTITIAL') {
+        tryShowNativeInterstitialAd();
       }
     };
     window.addEventListener('message', handleMessage);
