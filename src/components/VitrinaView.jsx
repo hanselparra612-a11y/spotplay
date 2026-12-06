@@ -17,17 +17,10 @@ export default function VitrinaView({
   const [iframeKey, setIframeKey] = useState(1);
   const iframeRef = useRef(null);
 
-  // ⚡ Keep-Alive Auto-Ping: evita que el servidor gratuito de Render se duerma tras 15 min de inactividad
-  useEffect(() => {
-    const keepAlivePing = () => {
-      try {
-        fetch('https://vitrinaspot.onrender.com/api/pricing', { mode: 'no-cors', cache: 'no-store' }).catch(() => {});
-      } catch (e) {}
-    };
-    keepAlivePing();
-    const interval = setInterval(keepAlivePing, 8 * 60 * 1000);
-    return () => clearInterval(interval);
-  }, []);
+  // URL oficial de Spot Vitrina (en producción viene de VITE_VITRINA_URL o fallback actual)
+  const configuredVitrinaUrl = (
+    import.meta.env.VITE_VITRINA_URL || 'https://pci-overhead-purposes-laugh.trycloudflare.com'
+  ).replace(/\/+$/, '') + '/';
 
   // Escuchar mensajes nativos de Vitrina (retorno al feed, autenticación y puente universal de compartir/copiar)
   useEffect(() => {
@@ -201,9 +194,7 @@ export default function VitrinaView({
     !isNative &&
     typeof window !== 'undefined' &&
     (window.location.hostname === 'localhost' || window.location.hostname === '127.0.0.1');
-  const tunnelVitrinaUrl = 'https://reflects-wet-heated-likewise.trycloudflare.com/';
-
-  const baseUrl = isLocal ? 'http://127.0.0.1:4000/' : tunnelVitrinaUrl;
+  const baseUrl = isLocal ? 'http://127.0.0.1:4000/' : configuredVitrinaUrl;
 
   const params = new URLSearchParams();
   params.set('v', '30.8');
