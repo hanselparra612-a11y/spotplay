@@ -314,7 +314,7 @@ export default function UploadModal({
           actionType: productPrimaryChat === 'vitrina' ? 'vitrina' : 'chat',
           primaryChat: productPrimaryChat || 'vitrina',
           vitrinaStoreId: extractStoreId(vitrinaStoreInput),
-          creatorUid: currentUser?.id || 'me',
+          creatorUid: currentUser?.id && currentUser.id !== 'guest' ? currentUser.id : '',
           creatorEmail: currentUser?.email || '',
           whatsapp: normalizeWhatsAppNumber(productWhatsApp.trim() || currentUser?.whatsapp || ''),
           telegram: normalizeTelegramUser(productTelegram.trim() || currentUser?.telegram || ''),
