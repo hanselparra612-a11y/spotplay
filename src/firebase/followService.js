@@ -100,6 +100,17 @@ export async function toggleFirestoreFollow({
   }
 }
 
+const OWNER_HANDLES = ['spot play', 'spotplay', 'leonardo', 'leonardoescarlata6'];
+
+function isOwnerAccount(userId, username) {
+  const cleanUser = (username || '').toLowerCase().trim();
+  return (
+    userId === 'user-1794726360816' ||
+    userId === 'me' ||
+    OWNER_HANDLES.includes(cleanUser)
+  );
+}
+
 /**
  * 👥 Escucha en tiempo real quién sigue al usuario (seguidores)
  */
@@ -108,22 +119,21 @@ export function subscribeUserFollowers(userId, username, onUpdate) {
 
   try {
     const cleanUser = (username || '').toLowerCase().trim();
-    const isOwner =
-      userId === 'user-1794726360816' ||
-      cleanUser === 'spot play' ||
-      cleanUser === 'spotplay' ||
-      cleanUser === 'leonardo';
+    const isOwner = isOwnerAccount(userId, username);
 
-    // Para el dueño, escuchar por 'spot play', 'leonardo' o ID
+    // Para el dueño, escuchar por 'spot play', 'leonardo', 'leonardoescarlata6' o ID
     const q = isOwner
-      ? query(collection(db, FOLLOWS_COLLECTION), where('targetUsername', 'in', ['spot play', 'spotplay', 'leonardo', '']))
+      ? query(collection(db, FOLLOWS_COLLECTION), where('targetUsername', 'in', [...OWNER_HANDLES, '']))
       : query(collection(db, FOLLOWS_COLLECTION), where('targetUsername', '==', cleanUser));
 
     const unsubscribe = onSnapshot(
       q,
       (snapshot) => {
         const followers = snapshot.docs.map((d) => d.data());
-        onUpdate(followers.length, followers);
+        const uniqueKeys = new Set(
+          followers.map((f) => (f.followerUsername || f.followerId || '').toLowerCase()).filter(Boolean)
+        );
+        onUpdate(uniqueKeys.size || followers.length, followers);
       },
       (err) => {
         console.warn('Error al escuchar seguidores en Firestore:', err);
@@ -145,10 +155,10 @@ export function subscribeUserFollowing(userId, username, onUpdate) {
 
   try {
     const cleanUser = (username || '').toLowerCase().trim();
-    const q = query(
-      collection(db, FOLLOWS_COLLECTION),
-      where('followerUsername', '==', cleanUser)
-    );
+    const isOwner = isOwnerAccount(userId, username);
+    const q = isOwner
+      ? query(collection(db, FOLLOWS_COLLECTION), where('followerUsername', 'in', OWNER_HANDLES))
+      : query(collection(db, FOLLOWS_COLLECTION), where('followerUsername', '==', cleanUser));
 
     const unsubscribe = onSnapshot(
       q,
@@ -158,7 +168,10 @@ export function subscribeUserFollowing(userId, username, onUpdate) {
           .map((f) => [f.targetId, f.targetUsername])
           .flat()
           .filter(Boolean);
-        onUpdate(following.length, followedTargetKeys, following);
+        const uniqueTargets = new Set(
+          following.map((f) => (f.targetUsername || f.targetId || '').toLowerCase()).filter(Boolean)
+        );
+        onUpdate(uniqueTargets.size || following.length, followedTargetKeys, following);
       },
       (err) => {
         console.warn('Error al escuchar seguidos en Firestore:', err);
