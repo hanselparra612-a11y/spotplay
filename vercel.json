@@ -6,7 +6,43 @@
       "destination": "/api/v?id=:id"
     },
     {
-      "source": "/((?!api/.*).*)",
+      "source": "/",
+      "has": [
+        {
+          "type": "host",
+          "value": "web.spotplayapp.com"
+        }
+      ],
+      "destination": "/web/index.html"
+    },
+    {
+      "source": "/",
+      "has": [
+        {
+          "type": "host",
+          "value": "blog.spotplayapp.com"
+        }
+      ],
+      "destination": "/blog/index.html"
+    },
+    {
+      "source": "/web",
+      "destination": "/web/index.html"
+    },
+    {
+      "source": "/web/",
+      "destination": "/web/index.html"
+    },
+    {
+      "source": "/blog",
+      "destination": "/blog/index.html"
+    },
+    {
+      "source": "/blog/",
+      "destination": "/blog/index.html"
+    },
+    {
+      "source": "/((?!api/|web/|blog/|qr/|vitrinaspot/).*)",
       "destination": "/index.html"
     }
   ]
