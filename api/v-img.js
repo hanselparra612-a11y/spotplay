@@ -1,5 +1,5 @@
 const VITRINA_ORIGIN = (
-  process.env.VITRINA_PUBLIC_URL || 'https://pci-overhead-purposes-laugh.trycloudflare.com'
+  process.env.VITRINA_PUBLIC_URL || 'https://web-production-14bb4f16.up.railway.app'
 ).replace(/\/+$/, '');
 
 export default async function handler(req, res) {

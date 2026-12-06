@@ -17,9 +17,9 @@ export default function VitrinaView({
   const [iframeKey, setIframeKey] = useState(1);
   const iframeRef = useRef(null);
 
-  // URL oficial de Spot Vitrina (en producción viene de VITE_VITRINA_URL o fallback actual)
+  // URL oficial de Spot Vitrina (en producción viene de VITE_VITRINA_URL o servidor 24/7 en Railway)
   const configuredVitrinaUrl = (
-    import.meta.env.VITE_VITRINA_URL || 'https://pci-overhead-purposes-laugh.trycloudflare.com'
+    import.meta.env.VITE_VITRINA_URL || 'https://web-production-14bb4f16.up.railway.app'
   ).replace(/\/+$/, '') + '/';
 
   // Escuchar mensajes nativos de Vitrina (retorno al feed, autenticación y puente universal de compartir/copiar)
