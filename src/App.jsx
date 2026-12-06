@@ -1056,7 +1056,7 @@ export default function App() {
     setFeedSequence(freshIds.map((id, idx) => ({ id, instanceKey: `${id}-c0-${idx}` })));
     setActiveVideoIndex(0);
     if (containerRef.current) {
-      containerRef.current.scrollTo({ top: 0, behavior: 'smooth' });
+      containerRef.current.scrollTo({ top: 0, behavior: 'instant' });
     }
   };
 
@@ -1268,7 +1268,7 @@ export default function App() {
     setFeedFilter(tab);
     setActiveVideoIndex(0);
     if (containerRef.current) {
-      containerRef.current.scrollTo({ top: 0, behavior: 'smooth' });
+      containerRef.current.scrollTo({ top: 0, behavior: 'instant' });
     }
   };
 
@@ -1718,7 +1718,7 @@ export default function App() {
     setActiveVideoIndex(0);
     // El sonido del feed se activará cuando el creador decida volver al feed con la flecha
     if (containerRef.current) {
-      containerRef.current.scrollTo({ top: 0, behavior: 'smooth' });
+      containerRef.current.scrollTo({ top: 0, behavior: 'instant' });
     }
   };
 
