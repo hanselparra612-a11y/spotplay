@@ -1,0 +1,6 @@
+User-agent: *
+Allow: /
+
+Sitemap: https://web.spotplayapp.com/sitemap.xml
+Sitemap: https://blog.spotplayapp.com/sitemap.xml
+Sitemap: https://www.spotplayapp.com/sitemap.xml
