@@ -25,6 +25,7 @@ export async function toggleFirestoreFollow({
   shouldFollow,
 }) {
   if (!isFirebaseConfigured || !db) return;
+  if (!follower?.id || follower.id === 'guest') return;
 
   try {
     const followerKey = (follower?.username || follower?.id || 'anon').toLowerCase().trim().replace(/[^a-z0-9_-]/g, '_');
@@ -111,6 +112,14 @@ function isOwnerAccount(userId, username) {
   );
 }
 
+function normalizeFollowKey(username, id) {
+  const cleanUser = (username || '').toLowerCase().trim();
+  if (OWNER_HANDLES.includes(cleanUser) || id === 'user-1794726360816' || id === 'me') {
+    return 'spot play';
+  }
+  return cleanUser || (id || '').toLowerCase().trim();
+}
+
 /**
  * 👥 Escucha en tiempo real quién sigue al usuario (seguidores)
  */
@@ -129,11 +138,13 @@ export function subscribeUserFollowers(userId, username, onUpdate) {
     const unsubscribe = onSnapshot(
       q,
       (snapshot) => {
-        const followers = snapshot.docs.map((d) => d.data());
+        const followers = snapshot.docs
+          .map((d) => d.data())
+          .filter((f) => f.followerId !== 'guest' && (f.followerUsername || '').toLowerCase() !== 'invitado');
         const uniqueKeys = new Set(
-          followers.map((f) => (f.followerUsername || f.followerId || '').toLowerCase()).filter(Boolean)
+          followers.map((f) => normalizeFollowKey(f.followerUsername, f.followerId)).filter(Boolean)
         );
-        onUpdate(uniqueKeys.size || followers.length, followers);
+        onUpdate(uniqueKeys.size, followers);
       },
       (err) => {
         console.warn('Error al escuchar seguidores en Firestore:', err);
@@ -169,9 +180,9 @@ export function subscribeUserFollowing(userId, username, onUpdate) {
           .flat()
           .filter(Boolean);
         const uniqueTargets = new Set(
-          following.map((f) => (f.targetUsername || f.targetId || '').toLowerCase()).filter(Boolean)
+          following.map((f) => normalizeFollowKey(f.targetUsername, f.targetId)).filter(Boolean)
         );
-        onUpdate(uniqueTargets.size || following.length, followedTargetKeys, following);
+        onUpdate(uniqueTargets.size, followedTargetKeys, following);
       },
       (err) => {
         console.warn('Error al escuchar seguidos en Firestore:', err);

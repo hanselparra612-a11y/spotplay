@@ -398,7 +398,9 @@ export default function ProfileView({
           title="Ver cuentas que sigues"
         >
           <p className="text-base font-bold text-white group-hover:text-[#ffb800] transition-colors leading-tight">
-            {followedCreatorsList ? followedCreatorsList.length : (typeof currentUser.followingCount === 'number' ? currentUser.followingCount : 0)}
+            {currentUser.id !== 'guest' && typeof currentUser.followingCount === 'number'
+              ? currentUser.followingCount
+              : (followedCreatorsList ? followedCreatorsList.length : 0)}
           </p>
           <p className="text-[11px] text-zinc-400 group-hover:text-zinc-200 transition-colors flex items-center justify-center gap-0.5">
             <span>Siguiendo</span>

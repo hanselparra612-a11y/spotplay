@@ -730,6 +730,14 @@ export default function App() {
       const updatedArray = Array.from(currentFollowed);
       savePersistedFollows(updatedArray);
 
+      setCurrentUser((prev) => {
+        if (!prev || prev.id === 'guest') return prev;
+        if (prev.followingCount === followingCount) return prev;
+        const updated = { ...prev, followingCount };
+        savePersistedUser(updated);
+        return updated;
+      });
+
       setVideos((prevVids) =>
         prevVids.map((v) => {
           const isOwnerVid = !v.author || v.author.id === 'user-1794726360816' || v.author.id === 'me' || v.author.username?.toLowerCase() === 'spot play' || v.author.name?.toLowerCase() === 'spot play' || v.author.username?.toLowerCase() === 'leonardo' || v.author.name?.toLowerCase() === 'leonardo';

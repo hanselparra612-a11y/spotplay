@@ -3,6 +3,7 @@ import { ArrowLeft, UserPlus, Check, MessageSquare, Share2, Play, Edit3, Flag } 
 import { formatNumber } from '../utils/format';
 import { resolveMediaUrl } from '../utils/apiUrl';
 import { extractVideoThumbnail } from '../utils/thumbnailUtils';
+import { subscribeUserFollowers, subscribeUserFollowing } from '../firebase/followService';
 
 function CreatorVideoThumb({ video }) {
   const [imgError, setImgError] = useState(false);
@@ -110,6 +111,25 @@ export default function CreatorProfileView({
   onEditVideo,
   onOpenReport,
 }) {
+  const [liveFollowersCount, setLiveFollowersCount] = useState(null);
+  const [liveFollowingCount, setLiveFollowingCount] = useState(null);
+
+  useEffect(() => {
+    setLiveFollowersCount(null);
+    setLiveFollowingCount(null);
+    if (!creator?.id && !creator?.username) return;
+    const unsubFollowers = subscribeUserFollowers(creator.id, creator.username, (count) => {
+      setLiveFollowersCount(count);
+    });
+    const unsubFollowing = subscribeUserFollowing(creator.id, creator.username, (count) => {
+      setLiveFollowingCount(count);
+    });
+    return () => {
+      if (typeof unsubFollowers === 'function') unsubFollowers();
+      if (typeof unsubFollowing === 'function') unsubFollowing();
+    };
+  }, [creator?.id, creator?.username]);
+
   if (!creator) return null;
 
   const isCurrentUserLeonardo = Boolean(
@@ -145,11 +165,15 @@ export default function CreatorProfileView({
   );
   const totalCreatorLikes = creatorPublishedLikes;
 
-  // Base de seguidores y seguidos calculada en Modo Real
-  const followersCount = typeof creator.followersCount === 'number'
-    ? creator.followersCount
-    : (parseInt(creator.followersCount, 10) || (creator.isFollowing ? 1 : 0));
-  const followingCount = typeof creator.followingCount === 'number' ? creator.followingCount : 0;
+  // Base de seguidores y seguidos calculada en Tiempo Real desde Firestore
+  const followersCount = typeof liveFollowersCount === 'number'
+    ? liveFollowersCount
+    : (typeof creator.followersCount === 'number'
+      ? creator.followersCount
+      : (parseInt(creator.followersCount, 10) || (creator.isFollowing ? 1 : 0)));
+  const followingCount = typeof liveFollowingCount === 'number'
+    ? liveFollowingCount
+    : (typeof creator.followingCount === 'number' ? creator.followingCount : 0);
 
   return (
     <div className="absolute inset-0 z-40 bg-[#121316] overflow-y-auto overscroll-y-contain touch-pan-y no-scrollbar flex flex-col animate-in slide-in-from-right duration-200 text-white pb-20 select-none">
