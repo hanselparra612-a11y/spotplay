@@ -52,8 +52,9 @@ export default function EditProfileModal({ isOpen, onClose, currentUser, onSave 
     }
   };
 
-  // Avatares rápidos recomendados
+  // Avatares rápidos recomendados (incluye ícono oficial de Spot Play)
   const presetAvatars = [
+    '/icon-512.png',
     'https://images.unsplash.com/photo-1535713875002-d1d0cf377fde?w=200&auto=format&fit=crop&q=80',
     'https://images.unsplash.com/photo-1494790108377-be9c29b29330?w=200&auto=format&fit=crop&q=80',
     'https://images.unsplash.com/photo-1507003211169-0a1dd7228f2d?w=200&auto=format&fit=crop&q=80',

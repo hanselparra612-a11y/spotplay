@@ -11,6 +11,7 @@ import UploadModal from './components/UploadModal';
 import AudioDetailModal from './components/AudioDetailModal';
 import CreatorProfileView from './components/CreatorProfileView';
 import EditProfileModal from './components/EditProfileModal';
+import { syncUserProfileToFirestore } from './firebase/authService';
 import EditVideoModal from './components/EditVideoModal';
 import { initializeAdMob, loadAdMobConfig } from './services/admobService';
 import DirectMessagesDrawer from './components/DirectMessagesDrawer';
@@ -2450,6 +2451,7 @@ export default function App() {
           onClose={() => setIsEditProfileOpen(false)}
           onSave={(updated) => {
             setCurrentUser(updated);
+            try { syncUserProfileToFirestore(updated); } catch (e) {}
             const isOwner = (typeof window !== 'undefined' && (
                 localStorage.getItem(OWNER_DEVICE_KEY) === 'true' ||
                 localStorage.getItem('spotplay_is_owner_device_v1') === 'true'

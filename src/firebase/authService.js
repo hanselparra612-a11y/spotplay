@@ -80,6 +80,22 @@ export async function registerWithFirebase({ email, password, name, username }) 
 }
 
 /**
+ * ☁️ Sincroniza cambios de perfil (foto, nombre, bio, WhatsApp, etc.) en Firestore
+ */
+export async function syncUserProfileToFirestore(userProfile) {
+  if (!db || !userProfile?.id || userProfile.id === 'guest') return;
+  try {
+    const { password: _, ...safeProfile } = userProfile;
+    await setDoc(doc(db, 'users', userProfile.id), {
+      ...safeProfile,
+      updatedAt: serverTimestamp(),
+    }, { merge: true });
+  } catch (err) {
+    console.warn('⚠️ No se pudo sincronizar perfil en Firestore:', err);
+  }
+}
+
+/**
  * 🔑 Iniciar sesión con Correo y Contraseña
  */
 export async function loginWithFirebase({ email, password }) {
