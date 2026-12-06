@@ -65,7 +65,7 @@ export default function EditVideoModal({
   const [hasProduct, setHasProduct] = useState(false);
   const [productName, setProductName] = useState('');
   const [productPrice, setProductPrice] = useState('');
-  const [productWhatsApp, setProductWhatsApp] = useState('3128525929');
+  const [productWhatsApp, setProductWhatsApp] = useState('');
   const [productTelegram, setProductTelegram] = useState('');
   const [productPrimaryChat, setProductPrimaryChat] = useState('vitrina');
   const [vitrinaStoreInput, setVitrinaStoreInput] = useState('');
@@ -85,7 +85,7 @@ export default function EditVideoModal({
         setHasProduct(true);
         setProductName(video.product.name || '');
         setProductPrice(video.product.price ? String(video.product.price) : '');
-        setProductWhatsApp((video.product.whatsapp || '3128525929').replace(/^57/, ''));
+        setProductWhatsApp((video.product.whatsapp || video.author?.whatsapp || '').replace(/^57/, ''));
         setProductTelegram(video.product.telegram || video.author?.telegram || '');
         setProductPrimaryChat(
           video.product.actionType === 'vitrina' || video.product.primaryChat === 'vitrina'
@@ -97,7 +97,7 @@ export default function EditVideoModal({
         setHasProduct(false);
         setProductName('');
         setProductPrice('');
-        setProductWhatsApp('3128525929');
+        setProductWhatsApp((video.author?.whatsapp || '').replace(/^57/, ''));
         setProductTelegram(video.author?.telegram || '');
         setProductPrimaryChat('vitrina');
         setVitrinaStoreInput('');

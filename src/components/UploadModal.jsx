@@ -77,7 +77,7 @@ export default function UploadModal({
   const [isCommercialVideo, setIsCommercialVideo] = useState(false);
   const [productName, setProductName] = useState('');
   const [productPrice, setProductPrice] = useState('');
-  const [productWhatsApp, setProductWhatsApp] = useState(currentUser?.whatsapp || '3128525929');
+  const [productWhatsApp, setProductWhatsApp] = useState(currentUser?.whatsapp || '');
   const [productTelegram, setProductTelegram] = useState(currentUser?.telegram || '');
   const [productPrimaryChat, setProductPrimaryChat] = useState('vitrina');
   const [vitrinaStoreInput, setVitrinaStoreInput] = useState('');
@@ -111,7 +111,7 @@ export default function UploadModal({
     setIsCommercialVideo(false);
     setProductName('');
     setProductPrice('');
-    setProductWhatsApp(currentUser?.whatsapp || '3128525929');
+    setProductWhatsApp(currentUser?.whatsapp || '');
     setProductTelegram(currentUser?.telegram || '');
     setProductPrimaryChat('vitrina');
     setVitrinaStoreInput('');
