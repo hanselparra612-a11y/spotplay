@@ -13,15 +13,15 @@ const ADMOB_METRICS_KEY = 'spotplay_admob_metrics_v1';
 export const DEFAULT_ADMOB_CONFIG = {
   monetizationMode: 'ADMOB_ONLY',
 
-  // App ID de AdMob (Android - ID de prueba oficial en desarrollo)
-  appId: 'ca-app-pub-3940256099942544~3347511713',
+  // App ID de AdMob oficial (Android - Spot Play)
+  appId: 'ca-app-pub-1342852342484795~9470003669',
 
-  // Bloques de Anuncios Estándar y Bonificados (Ad Units)
+  // Bloques de Anuncios Estándar y Bonificados (Ad Units reales)
   adUnits: {
-    bannerId: 'ca-app-pub-3940256099942544/6300978111',
-    interstitialId: 'ca-app-pub-3940256099942544/1033173712',
-    nativeFeedId: 'ca-app-pub-3940256099942544/2247696110',
-    rewardedUploadId: 'ca-app-pub-3940256099942544/5224354917',
+    bannerId: 'ca-app-pub-1342852342484795/5037923734',
+    interstitialId: 'ca-app-pub-1342852342484795/7081458138',
+    nativeFeedId: 'ca-app-pub-1342852342484795/3724842062',
+    rewardedUploadId: 'ca-app-pub-1342852342484795/2622679239',
   },
 
   feedAdFrequency: 6,
@@ -31,7 +31,7 @@ export const DEFAULT_ADMOB_CONFIG = {
   isNativeFeedEnabled: true,
   isInterstitialEnabled: true,
   isRewardedUploadEnabled: true,
-  isTestMode: true,
+  isTestMode: false,
 };
 
 export const DEFAULT_ADMOB_METRICS = {

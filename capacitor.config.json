@@ -9,7 +9,7 @@
   },
   "plugins": {
     "AdMob": {
-      "appId": "ca-app-pub-3940256099942544~3347511713"
+      "appId": "ca-app-pub-1342852342484795~9470003669"
     },
     "SplashScreen": {
       "launchShowDuration": 1800,
