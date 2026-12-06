@@ -1,6 +1,6 @@
 import { Capacitor } from '@capacitor/core';
 
-export const BACKEND_URL = 'https://spotplay-1.onrender.com';
+export const BACKEND_URL = 'https://www.spotplayapp.com';
 
 export function isNativeApp() {
   return typeof Capacitor !== 'undefined' && Capacitor.isNativePlatform();

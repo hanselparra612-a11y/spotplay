@@ -1353,14 +1353,9 @@ export default function App() {
       return updated;
     });
 
-    // Sincronizar actualización con Firestore, IndexedDB y el servidor central
+    // Sincronizar actualización con Firestore e IndexedDB
     updateFirestoreVideo(updatedVideo.id, updatedVideo);
     saveVideoToIndexedDB(updatedVideo).catch(() => {});
-    fetch(getApiUrl('/api/videos/' + updatedVideo.id), {
-      method: 'PUT',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify(updatedVideo),
-    }).catch(() => {});
 
     setEditingVideo(null);
     setOrderToast({ message: '✅ Video actualizado exitosamente' });
@@ -1387,8 +1382,7 @@ export default function App() {
       syncDeletedVideoIdsToCloud(updatedDeleted);
     } catch {}
 
-    // 🗑️ Eliminar permanentemente del servidor central y de IndexedDB
-    fetch(getApiUrl('/api/videos/' + videoId), { method: 'DELETE' }).catch(() => {});
+    // 🗑️ Eliminar permanentemente de IndexedDB
     deleteVideoFromIndexedDB(videoId).catch(() => {});
 
     setVideos((prev) => {

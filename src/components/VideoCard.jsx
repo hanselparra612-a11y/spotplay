@@ -799,7 +799,7 @@ function VideoCard({
               size={24}
               className={`transition-colors drop-shadow-[0_1px_3px_rgba(0,0,0,0.8)] stroke-[2.2] ${
                 video.isLiked
-                  ? 'fill-[#FE2C55] text-[#FE2C55] scale-110 animate-bounce drop-shadow-[0_0_12px_rgba(254,44,85,0.7)]'
+                  ? 'fill-[#FE2C55] text-[#FE2C55] scale-110 drop-shadow-[0_0_12px_rgba(254,44,85,0.7)]'
                   : 'text-white hover:text-white/80'
               }`}
             />
