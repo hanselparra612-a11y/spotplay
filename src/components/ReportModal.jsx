@@ -30,6 +30,12 @@ const REPORT_REASONS = [
     description: 'Uso no autorizado de material con copyright o marcas comerciales.',
   },
   {
+    id: 'ai_misleading',
+    icon: '🤖',
+    title: 'Contenido de IA engañoso o suplantación',
+    description: 'Deepfakes, suplantación de identidad o contenido generado con IA sin etiquetar.',
+  },
+  {
     id: 'spam',
     icon: '📢',
     title: 'Spam o publicidad engañosa',

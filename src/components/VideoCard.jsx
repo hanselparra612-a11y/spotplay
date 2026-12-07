@@ -610,6 +610,14 @@ function VideoCard({
               ✓
             </span>
           )}
+          {video.isAI && (
+            <span
+              className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-cyan-500/20 border border-cyan-400/40 text-cyan-200 text-[10px] font-bold backdrop-blur-md shadow-sm"
+              title="Contenido generado o editado con Inteligencia Artificial"
+            >
+              ✨ Generado con IA
+            </span>
+          )}
         </div>
 
         {/* 🛍️ CÁPSULA COMERCIAL DE PRODUCTO / PUENTE DIRECTO A TIENDA VITRINA */}

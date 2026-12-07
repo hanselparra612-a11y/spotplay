@@ -74,6 +74,7 @@ export default function UploadModal({
   );
 
   // 🛍️ Video Commerce Fields (Puente directo a Tienda en Vitrina o Chat)
+  const [isAIContent, setIsAIContent] = useState(false);
   const [isCommercialVideo, setIsCommercialVideo] = useState(false);
   const [productName, setProductName] = useState('');
   const [productPrice, setProductPrice] = useState('');
@@ -108,6 +109,7 @@ export default function UploadModal({
     setCapturedThumbnail(null);
     setCaption('');
     setTags('parati, viral, creador');
+    setIsAIContent(false);
     setIsCommercialVideo(false);
     setProductName('');
     setProductPrice('');
@@ -306,6 +308,7 @@ export default function UploadModal({
           primaryChat: productPrimaryChat || 'vitrina',
         },
         description: caption || '¡Mi nuevo video en Spot Play! 🚀🎬',
+        isAI: Boolean(isAIContent),
         tags: tags.split(',').map((t) => t.trim().replace(/^#/, '')).filter(Boolean),
         product: isCommercialVideo && effectiveProductName ? {
           id: 'prod-' + Date.now(),
@@ -807,6 +810,37 @@ export default function UploadModal({
                   {tag}
                 </button>
               ))}
+            </div>
+          </div>
+
+          {/* ✨ Etiqueta de Transparencia: Contenido Generado con IA */}
+          <div className="p-3.5 rounded-2xl bg-gradient-to-r from-[#131b29] to-[#12141d] border border-cyan-500/30 shadow-lg">
+            <div className="flex items-center justify-between">
+              <div className="flex items-center gap-3">
+                <div className="w-10 h-10 rounded-2xl bg-gradient-to-tr from-cyan-500/20 to-sky-500/10 border border-cyan-400/40 flex items-center justify-center text-cyan-300 shrink-0 shadow-sm">
+                  <Sparkles size={20} className="stroke-[2.2]" />
+                </div>
+                <div>
+                  <p className="text-xs font-bold text-white flex items-center gap-1.5">
+                    ¿Contenido generado con IA?
+                    <span className="text-[9px] font-black uppercase tracking-wider px-2 py-0.5 rounded-full bg-cyan-400/20 text-cyan-300 border border-cyan-400/40">
+                      Transparencia
+                    </span>
+                  </p>
+                  <p className="text-[10px] text-zinc-400 mt-0.5">
+                    Actívalo si este video fue creado o alterado con Inteligencia Artificial
+                  </p>
+                </div>
+              </div>
+              <label className="relative inline-flex items-center cursor-pointer shrink-0 ml-2">
+                <input
+                  type="checkbox"
+                  checked={isAIContent}
+                  onChange={(e) => setIsAIContent(e.target.checked)}
+                  className="sr-only peer"
+                />
+                <div className="w-11 h-6 bg-zinc-800 peer-focus:outline-none rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-zinc-300 after:border after:rounded-full after:h-5 after:w-5 after:transition-all peer-checked:bg-gradient-to-r peer-checked:from-cyan-400 peer-checked:to-sky-500"></div>
+              </label>
             </div>
           </div>
 

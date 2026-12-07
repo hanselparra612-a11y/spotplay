@@ -208,6 +208,7 @@ export async function uploadVideoToFirebase(file, videoMeta, onProgress) {
     whatsapp: videoMeta.whatsapp || '',
     telegram: videoMeta.telegram || '',
     primaryChat: videoMeta.primaryChat || 'whatsapp',
+    isAI: Boolean(videoMeta.isAI),
     isUserUploaded: true,
     stats: {
       views: 0,

@@ -60,6 +60,7 @@ export default function EditVideoModal({
   const [city, setCity] = useState('Toda Colombia');
   const [visibility, setVisibility] = useState('public'); // 'public' | 'unlisted' | 'hidden'
   const [isPinned, setIsPinned] = useState(false);
+  const [isAIContent, setIsAIContent] = useState(false);
   const [isConfirmingDelete, setIsConfirmingDelete] = useState(false);
   const [customThumbnail, setCustomThumbnail] = useState('');
   const [hasProduct, setHasProduct] = useState(false);
@@ -78,6 +79,7 @@ export default function EditVideoModal({
       setCity(video.promotedCity || video.location || 'Toda Colombia');
       setVisibility(video.isHidden ? 'hidden' : video.visibility || 'public');
       setIsPinned(Boolean(video.isPinned));
+      setIsAIContent(Boolean(video.isAI));
       setIsConfirmingDelete(false);
       setCustomThumbnail(video.thumbnail || video.cover || '');
 
@@ -160,6 +162,7 @@ export default function EditVideoModal({
       visibility,
       isHidden: visibility === 'hidden',
       isPinned,
+      isAI: Boolean(isAIContent),
       thumbnail: customThumbnail || video.thumbnail,
       cover: customThumbnail || video.cover,
       product: hasProduct && effectiveProductName ? {
@@ -430,6 +433,36 @@ export default function EditVideoModal({
                 <Pin size={12} className={isPinned ? 'fill-amber-400' : ''} />
                 <span>{isPinned ? 'Fijado al Inicio' : 'No Fijado'}</span>
               </button>
+            </div>
+          </div>
+
+          {/* ✨ Etiqueta de Contenido Generado con IA */}
+          <div className="p-3.5 rounded-2xl bg-gradient-to-br from-cyan-500/10 via-[#181d2a] to-sky-500/10 border border-cyan-400/30">
+            <div className="flex items-center justify-between cursor-pointer" onClick={() => setIsAIContent((prev) => !prev)}>
+              <div className="flex items-center gap-2">
+                <div className="w-7 h-7 rounded-xl bg-cyan-400/20 text-cyan-300 flex items-center justify-center border border-cyan-400/40">
+                  <Sparkles size={14} />
+                </div>
+                <div>
+                  <h4 className="text-xs font-black text-white flex items-center gap-1.5">
+                    <span>Contenido generado con IA</span>
+                    <span className="text-[9px] px-1.5 py-0.2 bg-cyan-400/20 text-cyan-300 rounded-full border border-cyan-400/40 font-bold">
+                      Transparencia
+                    </span>
+                  </h4>
+                  <p className="text-[10px] text-zinc-400">
+                    Muestra la etiqueta &quot;✨ Generado con IA&quot; sobre el video
+                  </p>
+                </div>
+              </div>
+              <input
+                type="checkbox"
+                id="editIsAIContent"
+                checked={isAIContent}
+                onChange={(e) => setIsAIContent(e.target.checked)}
+                onClick={(e) => e.stopPropagation()}
+                className="w-4 h-4 accent-cyan-400 cursor-pointer"
+              />
             </div>
           </div>
 
