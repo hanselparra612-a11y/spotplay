@@ -78,6 +78,7 @@ export async function updateFirestoreVideo(videoId, updatedVideo) {
       visibility: updatedVideo.visibility || 'public',
       isHidden: Boolean(updatedVideo.isHidden),
       isPinned: Boolean(updatedVideo.isPinned),
+      isAI: Boolean(updatedVideo.isAI),
       product: updatedVideo.product || null,
       primaryChat: updatedVideo.product?.primaryChat || updatedVideo.primaryChat || 'vitrina',
       updatedAt: serverTimestamp(),
