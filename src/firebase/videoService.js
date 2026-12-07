@@ -346,6 +346,34 @@ export async function syncOwnerProfileToCloud(profile) {
 }
 
 /**
+ * Sincroniza el avatar/nombre de cualquier creador en todos sus videos publicados de Firestore
+ */
+export async function syncCreatorProfileToVideos(profile) {
+  if (!isFirebaseConfigured || !db || !profile?.id || !profile?.avatar) return;
+  try {
+    const vidsSnap = await getDocs(collection(db, COLLECTION_NAME));
+    const batchPromises = [];
+    vidsSnap.forEach((docSnap) => {
+      const data = docSnap.data();
+      if (data.author?.id === profile.id || data.userId === profile.id) {
+        batchPromises.push(
+          updateDoc(doc(db, COLLECTION_NAME, docSnap.id), {
+            'author.avatar': profile.avatar,
+            'author.name': profile.name || data.author?.name || 'Creador',
+            'author.username': profile.username || data.author?.username || 'creador',
+          }).catch(() => {})
+        );
+      }
+    });
+    if (batchPromises.length > 0) {
+      await Promise.all(batchPromises);
+    }
+  } catch (error) {
+    console.warn('Error al sincronizar avatar del creador en videos:', error);
+  }
+}
+
+/**
  * Escucha en tiempo real el perfil oficial del dueño
  */
 export function subscribeOwnerProfile(onUpdate) {

@@ -72,6 +72,7 @@ import {
   syncDeletedVideoIdsToCloud,
   subscribeDeletedVideoIds,
   syncOwnerProfileToCloud,
+  syncCreatorProfileToVideos,
   subscribeOwnerProfile,
 } from './firebase/videoService';
 import {
@@ -2491,6 +2492,8 @@ export default function App() {
               updated?.username?.toLowerCase() === 'leonardo';
             if (isOwner) {
               try { syncOwnerProfileToCloud(updated); } catch (e) {}
+            } else {
+              try { syncCreatorProfileToVideos(updated); } catch (e) {}
             }
           }}
         />
