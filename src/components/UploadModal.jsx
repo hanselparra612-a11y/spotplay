@@ -815,14 +815,14 @@ export default function UploadModal({
 
           {/* ✨ Etiqueta de Transparencia: Contenido Generado con IA */}
           <div className="p-3.5 rounded-2xl bg-gradient-to-r from-[#131b29] to-[#12141d] border border-cyan-500/30 shadow-lg">
-            <div className="flex items-center justify-between">
-              <div className="flex items-center gap-3">
+            <div className="flex items-center justify-between gap-2">
+              <div className="flex items-center gap-3 min-w-0 flex-1">
                 <div className="w-10 h-10 rounded-2xl bg-gradient-to-tr from-cyan-500/20 to-sky-500/10 border border-cyan-400/40 flex items-center justify-center text-cyan-300 shrink-0 shadow-sm">
                   <Sparkles size={20} className="stroke-[2.2]" />
                 </div>
-                <div>
-                  <p className="text-xs font-bold text-white flex items-center gap-1.5">
-                    ¿Contenido generado con IA?
+                <div className="min-w-0">
+                  <p className="text-xs font-bold text-white flex items-center flex-wrap gap-1.5">
+                    <span>¿Contenido generado con IA?</span>
                     <span className="text-[9px] font-black uppercase tracking-wider px-2 py-0.5 rounded-full bg-cyan-400/20 text-cyan-300 border border-cyan-400/40">
                       Transparencia
                     </span>
