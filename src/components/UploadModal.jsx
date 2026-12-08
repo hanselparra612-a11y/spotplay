@@ -292,8 +292,7 @@ export default function UploadModal({
         return trimmed;
       };
 
-      const effectiveProductName =
-        productName.trim() || (productPrimaryChat === 'vitrina' ? 'Ver mi Tienda' : '');
+      const effectiveProductName = productName.trim() || 'Ver mi Tienda';
 
       const videoMeta = {
         author: {
@@ -874,35 +873,19 @@ export default function UploadModal({
               </label>
             </div>
 
-            {/* Inputs de Producto Expandibles si está activo */}
+            {/* Inputs de Tienda Vitrina Expandibles si está activo */}
             {isCommercialVideo && (
               <div className="pt-2 border-t border-white/10 space-y-2.5 animate-in fade-in zoom-in-95 duration-200">
-                <div>
-                  <label className="block text-[10px] font-bold text-amber-300 uppercase tracking-wider mb-1">
-                    Destino al Tocar el Botón
-                  </label>
-                  <select
-                    value={productPrimaryChat}
-                    onChange={(e) => setProductPrimaryChat(e.target.value)}
-                    className="w-full bg-[#161822] border border-amber-400/40 rounded-xl px-2.5 py-2 text-white text-xs font-bold focus:outline-none focus:border-amber-400"
-                  >
-                    <option value="vitrina">🏪 Ir a mi Tienda en Vitrina (Recomendado)</option>
-                    <option value="whatsapp">💬 Pedidos por WhatsApp</option>
-                    <option value="telegram">✈️ Pedidos por Telegram</option>
-                    <option value="both">✨ WhatsApp + Telegram</option>
-                  </select>
-                </div>
-
                 <div className="grid grid-cols-2 gap-2">
                   <div>
                     <label className="block text-[10px] font-bold text-zinc-300 uppercase tracking-wider mb-1">
-                      {productPrimaryChat === 'vitrina' ? 'Texto del Botón / Producto' : 'Nombre del Producto *'}
+                      Texto del Botón (Opcional)
                     </label>
                     <input
                       type="text"
                       value={productName}
                       onChange={(e) => setProductName(e.target.value)}
-                      placeholder={productPrimaryChat === 'vitrina' ? 'Ej. Ver mi Tienda, Oferta...' : 'Ej. Zapatillas, Combo...'}
+                      placeholder="Ver mi Tienda"
                       className="w-full bg-[#161822] border border-white/10 rounded-xl px-3 py-2 text-white placeholder-zinc-500 text-xs focus:outline-none focus:border-amber-400"
                     />
                   </div>
@@ -920,50 +903,21 @@ export default function UploadModal({
                   </div>
                 </div>
 
-                {productPrimaryChat === 'vitrina' ? (
-                  <div className="space-y-1.5">
-                    <label className="block text-[10px] font-bold text-emerald-300 uppercase tracking-wider">
-                      ID o Enlace de Tienda (Opcional · Automático)
-                    </label>
-                    <input
-                      type="text"
-                      value={vitrinaStoreInput}
-                      onChange={(e) => setVitrinaStoreInput(e.target.value)}
-                      placeholder="Déjalo vacío para abrir tu tienda automáticamente"
-                      className="w-full bg-[#161822] border border-white/10 rounded-xl px-3 py-2 text-white placeholder-zinc-500 text-[11px] focus:outline-none focus:border-emerald-400"
-                    />
-                    <p className="text-[10px] text-emerald-300/90 font-medium leading-snug">
-                      ✓ Al picar el botón sobre tu video, los espectadores irán directo a tu tienda en Vitrina y tendrán un botón arriba para volver al video.
-                    </p>
-                  </div>
-                ) : (
-                  <div className="grid grid-cols-2 gap-2">
-                    <div>
-                      <label className="block text-[10px] font-bold text-emerald-400 uppercase tracking-wider mb-1">
-                        WhatsApp (+57)
-                      </label>
-                      <input
-                        type="tel"
-                        value={productWhatsApp}
-                        onChange={(e) => setProductWhatsApp(e.target.value)}
-                        placeholder="Ej. 3128525929"
-                        className="w-full bg-[#161822] border border-white/10 rounded-xl px-3 py-2 text-white placeholder-zinc-500 text-xs focus:outline-none focus:border-emerald-400 font-mono font-bold"
-                      />
-                    </div>
-                    <div>
-                      <label className="block text-[10px] font-bold text-sky-400 uppercase tracking-wider mb-1">
-                        Telegram (@)
-                      </label>
-                      <input
-                        type="text"
-                        value={productTelegram}
-                        onChange={(e) => setProductTelegram(e.target.value)}
-                        placeholder="Ej. MiTienda"
-                        className="w-full bg-[#161822] border border-white/10 rounded-xl px-3 py-2 text-white placeholder-zinc-500 text-xs focus:outline-none focus:border-sky-400 font-mono font-bold"
-                      />
-                    </div>
-                  </div>
-                )}
+                <div className="space-y-1.5">
+                  <label className="block text-[10px] font-bold text-emerald-300 uppercase tracking-wider">
+                    ID o Enlace de Tienda (Opcional · Automático)
+                  </label>
+                  <input
+                    type="text"
+                    value={vitrinaStoreInput}
+                    onChange={(e) => setVitrinaStoreInput(e.target.value)}
+                    placeholder="Déjalo vacío para abrir tu tienda automáticamente"
+                    className="w-full bg-[#161822] border border-white/10 rounded-xl px-3 py-2 text-white placeholder-zinc-500 text-[11px] focus:outline-none focus:border-emerald-400"
+                  />
+                  <p className="text-[10px] text-emerald-300/90 font-medium leading-snug">
+                    ✓ Al tocar el botón sobre tu video, los espectadores irán directo a tu tienda en Spot Vitrina y tendrán un botón arriba para volver al video.
+                  </p>
+                </div>
               </div>
             )}
           </div>
