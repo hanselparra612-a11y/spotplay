@@ -103,9 +103,13 @@ function generateShuffledFeed(videoList, lastVideoId = null) {
   if (available.length === 0) return [];
   if (available.length === 1) return [available[0].id];
 
+  // 📌 En carga inicial, los videos fijados (isPinned) van siempre primero en el feed
+  const pinnedList = !lastVideoId ? available.filter((v) => v.isPinned) : [];
+  const poolList = !lastVideoId ? available.filter((v) => !v.isPinned) : available;
+
   // 1. Agrupar videos por autor (id, username o nombre)
   const authorBuckets = new Map();
-  available.forEach((video) => {
+  poolList.forEach((video) => {
     const authorKey =
       video.author?.id ||
       video.author?.username ||
@@ -178,7 +182,7 @@ function generateShuffledFeed(videoList, lastVideoId = null) {
     [distributed[0], distributed[swapIdx]] = [distributed[swapIdx], distributed[0]];
   }
 
-  return distributed.map((v) => v.id);
+  return [...pinnedList.map((v) => v.id), ...distributed.map((v) => v.id)];
 }
 
 export default function App() {
@@ -1825,9 +1829,13 @@ export default function App() {
   };
 
   const handleTogglePinVideo = (videoId) => {
-    setVideos((prev) =>
-      prev.map((v) => (v.id === videoId ? { ...v, isPinned: !v.isPinned } : v))
-    );
+    setVideos((prev) => {
+      const next = prev.map((v) => (v.id === videoId ? { ...v, isPinned: !v.isPinned } : v));
+      savePersistedVideos(next);
+      const updated = next.find((v) => v.id === videoId);
+      if (updated) updateFirestoreVideo(videoId, updated);
+      return next;
+    });
   };
 
   const handleToggleHideVideo = (videoId) => {
