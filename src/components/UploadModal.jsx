@@ -904,18 +904,8 @@ export default function UploadModal({
                 </div>
 
                 <div className="space-y-1.5">
-                  <label className="block text-[10px] font-bold text-emerald-300 uppercase tracking-wider">
-                    ID o Enlace de Tienda (Opcional · Automático)
-                  </label>
-                  <input
-                    type="text"
-                    value={vitrinaStoreInput}
-                    onChange={(e) => setVitrinaStoreInput(e.target.value)}
-                    placeholder="Déjalo vacío para abrir tu tienda automáticamente"
-                    className="w-full bg-[#161822] border border-white/10 rounded-xl px-3 py-2 text-white placeholder-zinc-500 text-[11px] focus:outline-none focus:border-emerald-400"
-                  />
                   <p className="text-[10px] text-emerald-300/90 font-medium leading-snug">
-                    ✓ Al tocar el botón sobre tu video, los espectadores irán directo a tu tienda en Spot Vitrina y tendrán un botón arriba para volver al video.
+                    ✓ Al tocar este botón en tu video, los espectadores irán directo a tu tienda en Spot Vitrina.
                   </p>
                 </div>
               </div>

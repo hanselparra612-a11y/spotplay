@@ -525,18 +525,8 @@ export default function EditVideoModal({
                 </div>
 
                 <div className="space-y-1.5">
-                  <label className="block text-[10px] font-bold text-emerald-300 uppercase tracking-wider">
-                    ID o Enlace de Tienda (Opcional · Automático)
-                  </label>
-                  <input
-                    type="text"
-                    value={vitrinaStoreInput}
-                    onChange={(e) => setVitrinaStoreInput(e.target.value)}
-                    placeholder="Déjalo vacío para abrir tu tienda automáticamente"
-                    className="w-full bg-[#12151e] border border-white/15 rounded-xl px-3 py-2 text-white text-[11px] focus:outline-none focus:border-emerald-400"
-                  />
                   <p className="text-[10px] text-emerald-300/90 font-medium leading-snug">
-                    ✓ Al tocar el botón sobre este video, llevará directo a tu tienda en Spot Vitrina y mostrará arriba el botón para volver al Feed de Spot Play.
+                    ✓ Al tocar este botón en tu video, llevará directo a tu tienda en Spot Vitrina.
                   </p>
                 </div>
               </div>
