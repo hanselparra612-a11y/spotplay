@@ -327,7 +327,7 @@ export async function syncOwnerProfileToCloud(profile) {
     const batchPromises = [];
     vidsSnap.forEach((docSnap) => {
       const data = docSnap.data();
-      const isLeo = !data.author || data.author.id === 'user-1794726360816' || data.author.username === 'Spot play' || data.author.name === 'Spot play' || data.author.username === 'Leonardo';
+      const isLeo = data.author?.id !== 'spotplay_oficial' && (!data.author || data.author.id === 'user-1794726360816' || data.author.username === 'Spot play' || data.author.name === 'Spot play' || data.author.username === 'Leonardo');
       if (isLeo) {
         batchPromises.push(
           updateDoc(doc(db, COLLECTION_NAME, docSnap.id), {

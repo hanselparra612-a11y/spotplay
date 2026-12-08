@@ -56,7 +56,8 @@ function VideoCard({
       currentUser.email === 'leonardoescarlata6@gmail.com'
     )
   );
-  const isOwnerVideo = Boolean(
+  const isOfficialAppAccount = authorObj.id === 'spotplay_oficial';
+  const isOwnerVideo = !isOfficialAppAccount && Boolean(
     authorObj.id === 'user-1794726360816' ||
     authorObj.id === 'me' ||
     authorObj.username?.toLowerCase() === 'leonardo' ||
@@ -74,7 +75,7 @@ function VideoCard({
           (currentUser.username && authorObj.username && authorObj.username.toLowerCase() === currentUser.username.toLowerCase())
         ))
   );
-  const isOwnerAvatar = Boolean(
+  const isOwnerAvatar = !isOfficialAppAccount && Boolean(
     isOwnerVideo ||
     authorObj.id === 'user-1794726360816' ||
     authorObj.id === 'me' ||
