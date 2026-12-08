@@ -130,10 +130,14 @@ export function subscribeUserFollowers(userId, username, onUpdate) {
     const cleanUser = (username || '').toLowerCase().trim();
     const isOwner = isOwnerAccount(userId, username);
 
-    // Para el dueño, escuchar por 'spot play', 'leonardo', 'leonardoescarlata6' o ID
+    // Para el dueño, escuchar por 'spot play', 'leonardo', 'leonardoescarlata6' o ID;
+    // para creadores con UID real, escuchar por targetId inmutable (resiste cambios de nombre/username)
+    const hasRealUid = Boolean(userId && userId !== 'guest' && userId !== 'me');
     const q = isOwner
       ? query(collection(db, FOLLOWS_COLLECTION), where('targetUsername', 'in', [...OWNER_HANDLES, '']))
-      : query(collection(db, FOLLOWS_COLLECTION), where('targetUsername', '==', cleanUser));
+      : hasRealUid
+        ? query(collection(db, FOLLOWS_COLLECTION), where('targetId', '==', userId))
+        : query(collection(db, FOLLOWS_COLLECTION), where('targetUsername', '==', cleanUser));
 
     const unsubscribe = onSnapshot(
       q,
@@ -167,9 +171,12 @@ export function subscribeUserFollowing(userId, username, onUpdate) {
   try {
     const cleanUser = (username || '').toLowerCase().trim();
     const isOwner = isOwnerAccount(userId, username);
+    const hasRealUid = Boolean(userId && userId !== 'guest' && userId !== 'me');
     const q = isOwner
       ? query(collection(db, FOLLOWS_COLLECTION), where('followerUsername', 'in', OWNER_HANDLES))
-      : query(collection(db, FOLLOWS_COLLECTION), where('followerUsername', '==', cleanUser));
+      : hasRealUid
+        ? query(collection(db, FOLLOWS_COLLECTION), where('followerId', '==', userId))
+        : query(collection(db, FOLLOWS_COLLECTION), where('followerUsername', '==', cleanUser));
 
     const unsubscribe = onSnapshot(
       q,
