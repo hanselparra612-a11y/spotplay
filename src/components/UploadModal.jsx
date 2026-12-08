@@ -846,20 +846,20 @@ export default function UploadModal({
 
           {/* 🛍️ Módulo de Video Commerce: Vincular Producto a la Vitrina / WhatsApp */}
           <div className="p-3.5 rounded-2xl bg-gradient-to-r from-[#171a26] to-[#12141d] border border-amber-500/30 shadow-lg space-y-3">
-            <div className="flex items-center justify-between">
-              <div className="flex items-center gap-3">
+            <div className="flex items-center justify-between gap-2">
+              <div className="flex items-center gap-3 min-w-0 flex-1">
                 <div className="w-10 h-10 rounded-2xl bg-gradient-to-tr from-amber-500/20 to-yellow-500/10 border border-amber-400/40 flex items-center justify-center text-amber-400 shrink-0 shadow-sm">
                   <ShoppingBag size={20} className="stroke-[2.2]" />
                 </div>
-                <div>
-                  <p className="text-xs font-bold text-white flex items-center gap-1.5">
-                    ¿Es un Video Comercial?
+                <div className="min-w-0">
+                  <p className="text-xs font-bold text-white flex items-center flex-wrap gap-1.5">
+                    <span>¿Mostrar botón de tu Tienda?</span>
                     <span className="text-[9px] font-black uppercase tracking-wider px-2 py-0.5 rounded-full bg-amber-400/20 text-amber-300 border border-amber-400/40">
-                      Tienda Vitrina
+                      Spot Vitrina
                     </span>
                   </p>
                   <p className="text-[10px] text-zinc-400 mt-0.5">
-                    Coloca un botón sobre tu video que lleva directo a tu Tienda en Vitrina
+                    Agrega un botón sobre tu video para que visiten tu tienda o te escriban
                   </p>
                 </div>
               </div>

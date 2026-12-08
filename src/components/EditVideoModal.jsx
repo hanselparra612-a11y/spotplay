@@ -475,13 +475,13 @@ export default function EditVideoModal({
                 </div>
                 <div>
                   <h4 className="text-xs font-black text-white flex items-center gap-1.5">
-                    <span>Botón hacia mi Tienda Vitrina</span>
+                    <span>Mostrar botón de mi Tienda</span>
                     <span className="text-[9px] px-1.5 py-0.2 bg-amber-400/20 text-amber-300 rounded-full border border-amber-400/40 font-bold">
-                      Comercial
+                      Spot Vitrina
                     </span>
                   </h4>
                   <p className="text-[10px] text-zinc-400">
-                    Muestra un botón sobre tu video que lleva directo a tu Tienda en Vitrina
+                    Agrega un botón sobre tu video para que visiten tu tienda o te escriban
                   </p>
                 </div>
               </div>
