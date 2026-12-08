@@ -2205,6 +2205,7 @@ export default function App() {
             currentUser={currentUser}
             userVideos={videos.filter((v) => {
               if (!currentUser || currentUser.id === 'guest') return false;
+              if (v.author?.id === 'spotplay_oficial' || v.userId === 'spotplay_oficial') return false;
               if (v.author?.id === currentUser.id) return true;
               if (currentUser.username && v.author?.username?.toLowerCase() === currentUser.username.toLowerCase()) return true;
               const isCurrentUserOwner = currentUser.id === 'user-1794726360816' || currentUser.email === 'leonardoescarlata6@gmail.com' || currentUser.username?.toLowerCase() === 'leonardo' || currentUser.username?.toLowerCase() === 'spot play';
