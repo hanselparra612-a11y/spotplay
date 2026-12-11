@@ -19,6 +19,7 @@ import {
   OWNER_USER_ID,
   OWNER_DEVICE_KEY,
 } from '../utils/storage';
+import { saveUserFeedback } from '../firebase/feedbackService';
 
 function extractBroadcastParts(msgObj) {
   const rawTitle = msgObj?.title || '👑 Comunicado Oficial Spot Play';
@@ -417,12 +418,20 @@ export default function DirectMessagesDrawer({
     setInputText('');
 
     if (isSysChat) {
+      saveUserFeedback({
+        userId: currentUser?.id || 'guest',
+        username: currentUser?.username || 'invitado',
+        userName: currentUser?.name || '',
+        email: currentUser?.email || '',
+        message: cleanText,
+        source: 'soporte_chat',
+      });
       setIsTyping(true);
       setTimeout(() => {
         setIsTyping(false);
         const q = cleanText.toLowerCase();
         let reply =
-          '¡Hola! Gracias por comunicarte con el Soporte Oficial de Spot Play. Nuestro equipo y sistema están activos para asistirte.';
+          '¡Hola! Gracias por tu mensaje en Spot Play. Ya quedó guardado para nuestro equipo para leer tu opinión o ayudarte pronto. ✨';
 
         if (
           q.includes('vitrina') ||

@@ -26,7 +26,12 @@ import {
   Trash2,
   Edit3,
   Check,
+  MessageSquare,
 } from 'lucide-react';
+import {
+  subscribeUserFeedback,
+  deleteUserFeedback,
+} from '../firebase/feedbackService';
 import {
   loadPersistedReports,
   savePersistedReports,
@@ -81,6 +86,7 @@ export default function AdminMasterDashboard({
   const [editingBcastId, setEditingBcastId] = useState(null);
   const [editBcastTitle, setEditBcastTitle] = useState('');
   const [editBcastMsg, setEditBcastMsg] = useState('');
+  const [feedbackList, setFeedbackList] = useState([]);
 
   const showNotice = (msg) => {
     setAdminNotice(msg);
@@ -101,6 +107,10 @@ export default function AdminMasterDashboard({
   useEffect(() => {
     if (isOpen) {
       refreshAdminState();
+      const unsub = subscribeUserFeedback((items) => setFeedbackList(items));
+      return () => {
+        if (typeof unsub === 'function') unsub();
+      };
     }
   }, [isOpen, pinVersion]);
 
@@ -189,6 +199,7 @@ export default function AdminMasterDashboard({
   const navItems = [
     { id: 'overview', label: 'Resumen', icon: TrendingUp },
     { id: 'moderation', label: 'Moderación', icon: Shield, badge: pendingReportsCount },
+    { id: 'feedback', label: 'Opiniones', icon: MessageSquare, badge: feedbackList.length },
     { id: 'creators', label: 'Creadores', icon: Users },
     { id: 'broadcast', label: 'Difusión', icon: Radio },
     { id: 'admob', label: 'Google AdMob', icon: Smartphone },
@@ -654,6 +665,64 @@ export default function AdminMasterDashboard({
                         </div>
                       );
                     })}
+                  </div>
+                )}
+              </div>
+            </div>
+          )}
+
+          {/* 💬 OPINIONES Y BUZÓN DE USUARIOS */}
+          {activeTab === 'feedback' && (
+            <div className="space-y-3 text-xs">
+              <div className="p-3.5 rounded-2xl bg-gradient-to-r from-cyan-950/40 via-[#181a24] to-zinc-900 border border-cyan-500/30 space-y-3">
+                <div className="flex items-center justify-between gap-2">
+                  <div className="flex items-center gap-2">
+                    <div className="w-8 h-8 rounded-xl bg-cyan-500/20 text-cyan-300 flex items-center justify-center border border-cyan-500/30">
+                      <MessageSquare size={16} className="stroke-[2.3]" />
+                    </div>
+                    <div>
+                      <h4 className="text-xs font-black text-white">Opiniones y Soporte</h4>
+                      <p className="text-[10px] text-zinc-400">Mensajes enviados a @spotplay_soporte</p>
+                    </div>
+                  </div>
+                  <span className="px-2 py-0.5 rounded-full bg-cyan-500/20 text-cyan-300 text-[10px] font-bold border border-cyan-500/30">
+                    {feedbackList.length}
+                  </span>
+                </div>
+
+                {feedbackList.length === 0 ? (
+                  <div className="p-4 rounded-xl bg-black/30 border border-white/5 text-center text-zinc-400 text-xs">
+                    💬 Aún no hay mensajes de usuarios en el buzón.
+                  </div>
+                ) : (
+                  <div className="space-y-2">
+                    {feedbackList.map((item) => (
+                      <div key={item.id} className="p-3 rounded-xl bg-black/40 border border-white/10 space-y-1.5">
+                        <div className="flex items-center justify-between gap-2">
+                          <span className="font-bold text-cyan-300">
+                            @{item.username || 'invitado'}
+                            {item.email ? <span className="text-zinc-500 font-normal ml-1.5">({item.email})</span> : null}
+                          </span>
+                          <div className="flex items-center gap-2 shrink-0">
+                            <span className="text-[9px] text-zinc-500">
+                              {item.createdAtClient ? new Date(item.createdAtClient).toLocaleDateString() : 'Reciente'}
+                            </span>
+                            <button
+                              type="button"
+                              onClick={async () => {
+                                await deleteUserFeedback(item.id);
+                                showNotice('🗑️ Mensaje eliminado del buzón.');
+                              }}
+                              className="p-1 rounded-lg bg-white/5 hover:bg-red-500/20 text-zinc-400 hover:text-red-300 cursor-pointer"
+                              title="Eliminar mensaje"
+                            >
+                              <Trash2 size={12} />
+                            </button>
+                          </div>
+                        </div>
+                        <p className="text-[11px] text-white leading-relaxed select-text">{item.message}</p>
+                      </div>
+                    ))}
                   </div>
                 )}
               </div>
