@@ -1314,6 +1314,10 @@ export default function App() {
   // 👥 Detección Inteligente: Redirigir a tu propio perfil o al de otro creador
   const handleOpenCreatorOrMyProfile = (author) => {
     if (!author) return;
+    if (author.id === 'spotplay_oficial' || author.username?.toLowerCase() === 'spotplay_oficial') {
+      setActiveCreatorProfile(author);
+      return;
+    }
     const isCurrentUserLeonardo = Boolean(
       currentUser && (
         currentUser.id === 'user-1794726360816' ||

@@ -141,7 +141,12 @@ export default function CreatorProfileView({
     )
   );
 
-  const isOwn = Boolean(
+  const isOfficialAppAccount = Boolean(
+    creator.id === 'spotplay_oficial' ||
+    creator.username?.toLowerCase() === 'spotplay_oficial'
+  );
+
+  const isOwn = !isOfficialAppAccount && Boolean(
     creator.isOwn ||
     (currentUser && currentUser.id !== 'guest' && (
       creator.id === currentUser.id ||
