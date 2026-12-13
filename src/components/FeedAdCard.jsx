@@ -40,45 +40,33 @@ export default function FeedAdCard({ isActive, onOpenVitrina }) {
         <span>Destacado · Spot Vitrina</span>
       </div>
 
-      {/* Contenedor central */}
-      <div className="relative z-10 w-full max-w-xs p-6 rounded-3xl bg-white/[0.04] border border-white/10 backdrop-blur-xl shadow-[0_20px_50px_rgba(0,0,0,0.75)] flex flex-col items-center gap-4">
-        <div className="w-16 h-16 rounded-2xl bg-gradient-to-br from-[#ffb800]/25 to-amber-600/15 border border-[#ffb800]/40 flex items-center justify-center shadow-[0_0_25px_rgba(255,184,0,0.2)]">
-          <Store size={30} className="text-[#ffb800]" />
-        </div>
+      {/* Banner Vertical Oficial de Spot Play & Spot Vitrina */}
+      <div className="relative z-10 w-full h-full pt-[max(56px,calc(env(safe-area-inset-top,12px)+46px))] pb-[calc(max(136px,calc(env(safe-area-inset-bottom,12px)+124px)))] flex items-center justify-center">
+        <img
+          src="/qr/banner_vertical_spotplay_qr.png"
+          alt="Spot Play y Spot Vitrina"
+          className="w-full h-full object-contain drop-shadow-[0_12px_35px_rgba(0,0,0,0.85)]"
+          loading="eager"
+        />
+      </div>
 
-        <div className="space-y-1.5">
-          <span className="inline-block text-[10px] font-black uppercase tracking-widest text-[#ffb800]">
-            Comercio Local Verificado
-          </span>
-          <h3 className="text-base font-black text-white leading-snug">
-            Descubre Tiendas y Ofertas Reales en Spot Vitrina
-          </h3>
-          <p className="text-xs text-zinc-400 leading-relaxed">
-            Explora productos y servicios de emprendedores locales con contacto directo sin intermediarios.
-          </p>
-        </div>
-
+      {/* Botón táctil directo a Spot Vitrina + indicador para deslizar */}
+      <div className="absolute bottom-[calc(max(76px,calc(env(safe-area-inset-bottom,12px)+64px)))] inset-x-0 z-20 flex flex-col items-center gap-2 px-6">
         <button
           type="button"
           onClick={() => {
             trackAdClick();
             if (onOpenVitrina) onOpenVitrina();
           }}
-          className="w-full py-3 px-4 rounded-2xl bg-gradient-to-r from-[#ffb800] via-[#ffa000] to-[#ff8800] hover:brightness-110 text-black font-black text-xs uppercase tracking-wider shadow-[0_8px_20px_rgba(255,184,0,0.35)] active:scale-95 transition-all cursor-pointer flex items-center justify-center gap-2"
+          className="w-full max-w-xs py-2.5 px-4 rounded-2xl bg-gradient-to-r from-[#ffb800] via-[#ffa000] to-[#ff8800] hover:brightness-110 text-black font-black text-xs uppercase tracking-wider shadow-[0_8px_20px_rgba(255,184,0,0.4)] active:scale-95 transition-all cursor-pointer flex items-center justify-center gap-2"
         >
           <Store size={15} className="stroke-[2.5]" />
           <span>Explorar Spot Vitrina</span>
         </button>
-
-        <div className="pt-1 flex items-center gap-1.5 text-[10px] text-zinc-500 font-semibold">
-          <span>Spot Play · Ecosistema Comercial</span>
+        <div className="flex items-center gap-1 text-zinc-400/85 text-[10px] font-semibold pointer-events-none">
+          <ChevronUp size={13} className="text-[#ffb800]" />
+          <span>Desliza para seguir viendo videos</span>
         </div>
-      </div>
-
-      {/* Indicador suave para seguir deslizando */}
-      <div className="absolute bottom-[calc(max(86px,calc(env(safe-area-inset-bottom,12px)+74px)))] inset-x-0 flex flex-col items-center gap-1 text-zinc-400/80 text-[11px] font-semibold pointer-events-none animate-pulse">
-        <ChevronUp size={16} className="text-[#ffb800]" />
-        <span>Desliza para seguir viendo videos</span>
       </div>
     </div>
   );
