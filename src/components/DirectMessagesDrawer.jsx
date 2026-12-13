@@ -96,7 +96,12 @@ export default function DirectMessagesDrawer({
   }, [chatPartner, canManageBroadcasts]);
 
   const isSysChat = Boolean(
-    chatPartner && (chatPartner.id === 'sys' || chatPartner.username === 'spotplay_soporte')
+    chatPartner && (
+      chatPartner.id === 'sys' ||
+      chatPartner.id === 'spotplay_oficial' ||
+      chatPartner.username === 'spotplay_oficial' ||
+      chatPartner.username === 'spotplay_soporte'
+    )
   );
 
   // Detección de teclado virtual en tiempo real
@@ -138,7 +143,9 @@ export default function DirectMessagesDrawer({
     }, 150);
   };
 
-  const storageKey = chatPartner ? `spotplay_chat_${chatPartner.id || chatPartner.username}` : null;
+  const storageKey = isSysChat
+    ? 'spotplay_chat_spotplay_oficial'
+    : (chatPartner ? `spotplay_chat_${chatPartner.id || chatPartner.username}` : null);
 
   const getInitialMessages = () => {
     if (isSysChat) {

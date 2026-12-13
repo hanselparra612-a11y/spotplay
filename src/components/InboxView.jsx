@@ -64,10 +64,10 @@ export default function InboxView({ onOpenChat, currentUser, isMasterAdmin = fal
     {
       id: 'chat-sys',
       user: {
-        id: 'sys',
+        id: 'spotplay_oficial',
         name: 'Spot Play Oficial',
-        username: 'spotplay_soporte',
-        avatar: 'https://images.unsplash.com/photo-1618005182384-a83a8bd57fbe?w=150&auto=format&fit=crop&q=80',
+        username: 'spotplay_oficial',
+        avatar: '/icon-512.png',
         isVerified: true,
       },
       lastMessage: latestBroadcast

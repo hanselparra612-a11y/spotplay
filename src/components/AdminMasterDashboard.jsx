@@ -682,7 +682,7 @@ export default function AdminMasterDashboard({
                     </div>
                     <div>
                       <h4 className="text-xs font-black text-white">Opiniones y Soporte</h4>
-                      <p className="text-[10px] text-zinc-400">Mensajes enviados a @spotplay_soporte</p>
+                      <p className="text-[10px] text-zinc-400">Mensajes enviados a @spotplay_oficial</p>
                     </div>
                   </div>
                   <span className="px-2 py-0.5 rounded-full bg-cyan-500/20 text-cyan-300 text-[10px] font-bold border border-cyan-500/30">
