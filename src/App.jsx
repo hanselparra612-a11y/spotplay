@@ -2079,6 +2079,7 @@ export default function App() {
                   const nextIsAd = Boolean(displayedVideos[activeVideoIndex + 1]?.isAdCard);
                   const shouldPreloadNextReal =
                     index === activeVideoIndex + 1 || (nextIsAd && index === activeVideoIndex + 2);
+                  const shouldKeepPrev = index === activeVideoIndex - 1;
 
                   return (
                     <div
@@ -2101,13 +2102,15 @@ export default function App() {
                           video={video}
                           isActive={isFeedPlaybackActive && activeVideoIndex === index}
                           preloadMode={
-                            activeVideoIndex === index
+                            activeVideoIndex === index || shouldPreloadNextReal
                               ? 'auto'
-                              : shouldPreloadNextReal
+                              : shouldKeepPrev
                               ? 'metadata'
                               : 'none'
                           }
-                          shouldMountMedia={activeVideoIndex === index || shouldPreloadNextReal}
+                          shouldMountMedia={
+                            activeVideoIndex === index || shouldPreloadNextReal || shouldKeepPrev
+                          }
                           isMuted={isMuted}
                           onToggleMute={() => setIsMuted((prev) => !prev)}
                           onToggleLike={handleToggleLike}

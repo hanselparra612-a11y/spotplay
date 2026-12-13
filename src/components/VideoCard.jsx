@@ -151,9 +151,14 @@ function VideoCard({
         .catch(() => {});
     } else if (initialSrc && initialSrc.startsWith('http')) {
       // 💰 Modo Ahorro Extremo: Si este video ya se vio antes en el dispositivo, reproducirlo desde caché local (0 gasto de banda ancha)
+      // Solo cambiar src si aún no ha empezado a reproducirse para evitar micro-cortes
       getCachedVideoUrl(initialSrc)
         .then((cachedBlobUrl) => {
-          if (isMounted && cachedBlobUrl) {
+          if (
+            isMounted &&
+            cachedBlobUrl &&
+            (!videoRef.current || videoRef.current.currentTime < 0.25)
+          ) {
             setVideoSrc(cachedBlobUrl);
           }
         })
@@ -165,16 +170,14 @@ function VideoCard({
     };
   }, [video.id, video.videoUrl]);
 
-  // 💰 Guardar en caché local del celular tras 2.5s de visualización real (evita recargas repetidas en bucle)
-  useEffect(() => {
+  // 💰 Guardar en caché local solo cuando el video ya cargó fluido (no compite con el streaming activo)
+  const handleWarmCache = () => {
     if (!isActive) return;
     const remoteUrl = resolveMediaUrl(video.videoUrl);
-    if (!remoteUrl || !remoteUrl.startsWith('http')) return;
-    const cacheTimer = setTimeout(() => {
+    if (remoteUrl && remoteUrl.startsWith('http')) {
       warmCacheAfterWatch(remoteUrl);
-    }, 2500);
-    return () => clearTimeout(cacheTimer);
-  }, [isActive, video.videoUrl]);
+    }
+  };
 
   const [isScrubbing, setIsScrubbing] = useState(false);
   const [scrubTime, setScrubTime] = useState(0);
@@ -459,6 +462,7 @@ function VideoCard({
               videoRef.current.playbackRate = 1.0;
             }
           }}
+          onCanPlayThrough={handleWarmCache}
           onLoadedData={() => {
             setIsBuffering(false);
             if (isActive) setIsFrameReady(true);
