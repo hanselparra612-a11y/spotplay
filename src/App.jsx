@@ -2094,6 +2094,8 @@ export default function App() {
                           onOpenVitrina={() => {
                             setVitrinaOpenStore(false);
                             setVitrinaStoreTarget(null);
+                            setVitrinaOpenSavedSeq(0);
+                            setVitrinaOpenAdminSeq(0);
                             setCurrentTab('vitrina');
                           }}
                         />
@@ -2274,6 +2276,7 @@ export default function App() {
               currentUser={currentUser}
               onBack={() => {
                 setVitrinaStoreTarget(null);
+                setVitrinaOpenSavedSeq(0);
                 setVitrinaOpenAdminSeq(0);
                 setCurrentTab('feed');
               }}
@@ -2344,6 +2347,8 @@ export default function App() {
             if (tab === 'vitrina') {
               setVitrinaOpenStore(false);
               setVitrinaStoreTarget(null);
+              setVitrinaOpenSavedSeq(0);
+              setVitrinaOpenAdminSeq(0);
             }
             if (tab === 'feed' && currentTab === 'feed') {
               handleShuffleFeed();

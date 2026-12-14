@@ -17,6 +17,7 @@ export default function VitrinaView({
   const [isLoading, setIsLoading] = useState(true);
   const [iframeKey, setIframeKey] = useState(1);
   const iframeRef = useRef(null);
+  const wasVisibleRef = useRef(isVisible);
 
   // URL oficial de Spot Vitrina (en producción viene de VITE_VITRINA_URL o dominio propio unificado)
   const configuredVitrinaUrl = (
@@ -185,6 +186,17 @@ export default function VitrinaView({
     }
   }, [storeTarget, isVisible, dispatchStoreTarget]);
 
+  // Si se abre Spot Vitrina normalmente (sin tienda específica, ni Mi Tienda, ni Admin, ni Guardados), volver al feed principal
+  useEffect(() => {
+    const justBecameVisible = isVisible && !wasVisibleRef.current;
+    wasVisibleRef.current = isVisible;
+    if (justBecameVisible && !storeTarget && !openStore && openAdminSeq === 0 && openSavedSeq === 0) {
+      try {
+        iframeRef.current?.contentWindow?.postMessage({ type: 'SPOTPLAY_SHOW_FEED' }, '*');
+      } catch (err) {}
+    }
+  }, [isVisible, storeTarget, openStore, openAdminSeq, openSavedSeq]);
+
   // Temporizador de seguridad para ocultar spinner si la carga tarda más de 3.5 segundos
   useEffect(() => {
     const timer = setTimeout(() => {
@@ -290,6 +302,9 @@ export default function VitrinaView({
         <button
           type="button"
           onClick={() => {
+            try {
+              iframeRef.current?.contentWindow?.postMessage({ type: 'SPOTPLAY_SHOW_FEED' }, '*');
+            } catch (err) {}
             if (onBack) onBack();
           }}
           className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs font-extrabold transition-all active:scale-95 cursor-pointer shadow-md ${
