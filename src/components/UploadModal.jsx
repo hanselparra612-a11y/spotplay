@@ -6,6 +6,7 @@ import { isFirebaseConfigured } from '../firebase/config';
 import { formatCOP, normalizeWhatsAppNumber, normalizeTelegramUser } from '../utils/format';
 import { getApiUrl } from '../utils/apiUrl';
 import { extractVideoThumbnail } from '../utils/thumbnailUtils';
+import { compressVideoIfNeeded } from '../utils/videoCompressor';
 import {
   checkUploadPermission,
   grantOneRewardedUploadSlot,
@@ -85,6 +86,7 @@ export default function UploadModal({
 
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [uploadProgress, setUploadProgress] = useState(0);
+  const [uploadStatusText, setUploadStatusText] = useState('');
   const [isSuccessSubmitted, setIsSuccessSubmitted] = useState(false);
   const [publishedVideoInfo, setPublishedVideoInfo] = useState(null);
   const fileInputRef = useRef(null);
@@ -281,7 +283,8 @@ export default function UploadModal({
     }
 
     setIsSubmitting(true);
-    setUploadProgress(15);
+    setUploadProgress(10);
+    setUploadStatusText('Preparando video...');
 
     try {
       const extractStoreId = (rawVal) => {
@@ -331,7 +334,7 @@ export default function UploadModal({
       };
 
       let uploadedVideo;
-      const targetBlob = videoBlob || videoFile;
+      let targetBlob = videoBlob || videoFile;
       let clientThumbnail = capturedThumbnail;
 
       // 1. Extraer inmediatamente del video que ya está activo y reproduciéndose en pantalla
@@ -351,10 +354,23 @@ export default function UploadModal({
       // 2. Fallback de extracción con Canvas asistido
       if (!clientThumbnail && targetBlob) {
         try {
-          setUploadProgress(20);
+          setUploadProgress(15);
           clientThumbnail = await extractClientThumbnail(targetBlob);
         } catch (cErr) {}
       }
+
+      // 3. Compresión automática inteligente si viene de galería muy pesado (>2.5 Mbps o >32 MB)
+      if (targetBlob) {
+        const { blob: optimizedBlob } = await compressVideoIfNeeded(targetBlob, {
+          onProgress: (pct) => {
+            setUploadStatusText(`Optimizando video HD (${pct}%)...`);
+            setUploadProgress(15 + Math.round(pct * 0.2));
+          },
+        });
+        targetBlob = optimizedBlob;
+      }
+
+      setUploadStatusText('Publicando en Spot Play...');
 
       const fullVideoMeta = {
         ...videoMeta,
@@ -364,7 +380,7 @@ export default function UploadModal({
 
       if (targetBlob && isFirebaseConfigured) {
         uploadedVideo = await uploadVideoToFirebase(targetBlob, fullVideoMeta, (prog) => {
-          setUploadProgress(Math.min(95, Math.max(25, prog)));
+          setUploadProgress(Math.min(95, Math.max(35, prog)));
         });
       } else {
         // 💾 Persistencia Real y Permanente en Disco (Accesible en Celular y PC sin perderse)
@@ -970,7 +986,7 @@ export default function UploadModal({
             className="w-full py-3.5 bg-gradient-to-r from-[#ffb800] via-[#ffa000] to-[#ff8800] hover:brightness-110 disabled:opacity-40 text-black font-black text-xs uppercase tracking-wider rounded-2xl shadow-[0_10px_25px_rgba(255,184,0,0.35)] active:scale-98 transition-all flex items-center justify-center gap-2 cursor-pointer mt-1"
           >
             {isSubmitting ? (
-              <span className="animate-pulse">Publicando en Spot Play...</span>
+              <span className="animate-pulse">{uploadStatusText || 'Publicando en Spot Play...'}</span>
             ) : (
               <>
                 <Check size={18} strokeWidth={2.8} />
