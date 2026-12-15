@@ -15,6 +15,7 @@ export default function VitrinaView({
   isVisible = true,
 }) {
   const [isLoading, setIsLoading] = useState(true);
+  const [isSwitchingStore, setIsSwitchingStore] = useState(false);
   const [iframeKey, setIframeKey] = useState(1);
   const iframeRef = useRef(null);
   const wasVisibleRef = useRef(isVisible);
@@ -106,6 +107,10 @@ export default function VitrinaView({
       if (event.data && event.data.type === 'SPOTPLAY_TRIGGER_ADMOB_INTERSTITIAL') {
         tryShowNativeInterstitialAd();
       }
+
+      if (event.data && event.data.type === 'SPOTPLAY_STORE_READY') {
+        setIsSwitchingStore(false);
+      }
     };
     window.addEventListener('message', handleMessage);
     return () => window.removeEventListener('message', handleMessage);
@@ -175,15 +180,23 @@ export default function VitrinaView({
     }
   }, [openSavedSeq, isVisible]);
 
-  // Si venimos desde el botón comercial de un video en el Feed, abrir la tienda específica en Vitrina
+  // Si venimos desde el botón comercial de un video en el Feed, abrir la tienda específica en Vitrina sin mostrar el feed antes
   useEffect(() => {
     if (storeTarget && isVisible) {
+      setIsSwitchingStore(true);
       dispatchStoreTarget(storeTarget);
       const retryTimer = setTimeout(() => {
         dispatchStoreTarget(storeTarget);
       }, 350);
-      return () => clearTimeout(retryTimer);
+      const safetyTimer = setTimeout(() => {
+        setIsSwitchingStore(false);
+      }, 1200);
+      return () => {
+        clearTimeout(retryTimer);
+        clearTimeout(safetyTimer);
+      };
     }
+    setIsSwitchingStore(false);
   }, [storeTarget, isVisible, dispatchStoreTarget]);
 
   // Si se abre Spot Vitrina normalmente (sin tienda específica, ni Mi Tienda, ni Admin, ni Guardados), volver al feed principal
@@ -339,11 +352,13 @@ export default function VitrinaView({
 
       {/* Contenedor del Iframe / Webview a Pantalla Completa Nativa */}
       <div className="relative flex-1 w-full min-h-0 overflow-hidden bg-[#0c0f14]">
-        {isLoading && (
+        {(isLoading || isSwitchingStore) && (
           <div className="absolute inset-0 flex flex-col items-center justify-center gap-3 bg-[#0c0f14] z-10">
             <div className="w-10 h-10 border-3 border-[#ffb800]/20 border-t-[#ffb800] rounded-full animate-spin" />
             <div className="text-center">
-              <p className="text-xs font-bold text-white">Conectando con Spot Vitrina...</p>
+              <p className="text-xs font-bold text-white">
+                {isSwitchingStore ? 'Abriendo tienda...' : 'Conectando con Spot Vitrina...'}
+              </p>
               <p className="text-[10px] text-zinc-400">Cargando catálogo comercial seguro</p>
             </div>
           </div>
