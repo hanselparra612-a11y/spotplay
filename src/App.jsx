@@ -29,7 +29,8 @@ const CameraRecorder = lazy(() => import('./components/CameraRecorder'));
 const VitrinaView = lazy(() => import('./components/VitrinaView'));
 const AdminMasterDashboard = lazy(() => import('./components/AdminMasterDashboard'));
 import { SEED_CREATORS_MAP, CURRENT_USER } from './data/mockVideos';
-import { getApiUrl } from './utils/apiUrl';
+import { getApiUrl, resolveMediaUrl } from './utils/apiUrl';
+import { prefetchVideosSequentially } from './utils/videoCache';
 import {
   loadPersistedVideos,
   savePersistedVideos,
@@ -1986,6 +1987,28 @@ export default function App() {
     return () => clearTimeout(timer);
   }, [activeVideoIndex, currentTab, isFeedPlaybackActive, displayedVideos]);
 
+  // 🚀 Precarga secuencial inteligente de los próximos 2 videos reales sin competir con el video activo
+  useEffect(() => {
+    if (currentTab !== 'feed' || !isFeedPlaybackActive || displayedVideos.length === 0) return;
+
+    const timer = setTimeout(() => {
+      const nextUrls = [];
+      for (let i = activeVideoIndex + 1; i < displayedVideos.length && nextUrls.length < 2; i++) {
+        const candidate = displayedVideos[i];
+        if (!candidate || candidate.isAdCard) continue;
+        const resolved = resolveMediaUrl(candidate.videoUrl);
+        if (resolved && resolved.startsWith('http') && !nextUrls.includes(resolved)) {
+          nextUrls.push(resolved);
+        }
+      }
+      if (nextUrls.length > 0) {
+        prefetchVideosSequentially(nextUrls);
+      }
+    }, 900);
+
+    return () => clearTimeout(timer);
+  }, [activeVideoIndex, currentTab, isFeedPlaybackActive, displayedVideos]);
+
   return (
     <div className="w-full h-[100dvh] bg-[#07080b] flex items-center justify-center p-0 sm:p-4 overflow-hidden font-sans relative">
       {/* 🌈 ILUMINACIÓN AMBIENTAL DINÁMICA (Ambient Glow de fondo) */}
@@ -2076,9 +2099,17 @@ export default function App() {
             >
               {displayedVideos.length > 0 ? (
                 displayedVideos.map((video, index) => {
-                  const nextIsAd = Boolean(displayedVideos[activeVideoIndex + 1]?.isAdCard);
-                  const shouldPreloadNextReal =
-                    index === activeVideoIndex + 1 || (nextIsAd && index === activeVideoIndex + 2);
+                  let realAheadCount = 0;
+                  let isNextReal = false;
+                  for (let i = activeVideoIndex + 1; i < displayedVideos.length && realAheadCount < 2; i++) {
+                    if (displayedVideos[i]?.isAdCard) continue;
+                    realAheadCount++;
+                    if (i === index) {
+                      isNextReal = true;
+                      break;
+                    }
+                  }
+                  const shouldPreloadNextReal = isNextReal;
                   const shouldKeepPrev = index === activeVideoIndex - 1;
 
                   return (

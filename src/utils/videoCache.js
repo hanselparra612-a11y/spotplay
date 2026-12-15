@@ -5,12 +5,14 @@
  */
 
 const VIDEO_CACHE_NAME = 'spotplay-video-eco-v1';
-const MAX_DISK_VIDEOS = 20;
-const MAX_RAM_BLOBS = 6;
+const MAX_DISK_VIDEOS = 24;
+const MAX_RAM_BLOBS = 8;
 const MAX_CACHEABLE_BYTES = 35 * 1024 * 1024; // Máx 35 MB por video cacheado en teléfono
 
 const ramBlobUrls = new Map(); // remoteUrl -> blobUrl
 const inFlightWarmups = new Set();
+let prefetchAbortController = null;
+let prefetchRunToken = 0;
 
 function isCacheSupported() {
   return typeof window !== 'undefined' && 'caches' in window && typeof URL?.createObjectURL === 'function';
@@ -65,11 +67,7 @@ export async function getCachedVideoUrl(remoteUrl) {
   }
 }
 
-/**
- * Guarda silenciosamente en el almacenamiento caché del teléfono un video que el usuario
- * ya está viendo, reutilizando la caché HTTP del navegador (`force-cache`) para no descargar doble.
- */
-export async function warmCacheAfterWatch(remoteUrl) {
+async function fetchAndCacheVideo(remoteUrl, signal) {
   if (
     !remoteUrl ||
     typeof remoteUrl !== 'string' ||
@@ -85,12 +83,19 @@ export async function warmCacheAfterWatch(remoteUrl) {
   try {
     const cache = await caches.open(VIDEO_CACHE_NAME);
     const existing = await cache.match(remoteUrl);
-    if (existing && existing.ok) return;
+    if (existing && existing.ok) {
+      const existingBlob = await existing.blob();
+      if (existingBlob && existingBlob.size >= 1024) {
+        rememberRamBlob(remoteUrl, URL.createObjectURL(existingBlob));
+      }
+      return;
+    }
 
     const response = await fetch(remoteUrl, {
       mode: 'cors',
       credentials: 'omit',
       cache: 'force-cache',
+      signal,
     });
 
     if (!response || !response.ok || response.status !== 200) return;
@@ -106,8 +111,9 @@ export async function warmCacheAfterWatch(remoteUrl) {
     if (!blob || blob.size < 1024 || blob.size > MAX_CACHEABLE_BYTES) return;
 
     await cache.put(remoteUrl, cloned);
+    rememberRamBlob(remoteUrl, URL.createObjectURL(blob));
 
-    // Recortar caché antigua si supera los 25 videos para cuidar el espacio del celular
+    // Recortar caché antigua si supera el máximo para cuidar el espacio del celular
     const keys = await cache.keys();
     if (keys.length > MAX_DISK_VIDEOS) {
       const excess = keys.length - MAX_DISK_VIDEOS;
@@ -116,8 +122,37 @@ export async function warmCacheAfterWatch(remoteUrl) {
       }
     }
   } catch {
-    // Silencioso si el servidor externo no permite CORS completo o no hay espacio
+    // Silencioso si fue abortado al hacer scroll, si CORS no permite o no hay espacio
   } finally {
     inFlightWarmups.delete(remoteUrl);
+  }
+}
+
+/**
+ * Guarda silenciosamente en el almacenamiento caché del teléfono un video que el usuario
+ * ya terminó de reproducir o ya tiene completamente en búfer.
+ */
+export async function warmCacheAfterWatch(remoteUrl) {
+  return fetchAndCacheVideo(remoteUrl);
+}
+
+/**
+ * Precarga de forma secuencial (1 a la vez) los próximos videos del feed en segundo plano,
+ * cancelando descargas obsoletas si el usuario desliza rápido.
+ */
+export async function prefetchVideosSequentially(urls = []) {
+  if (!isCacheSupported() || !Array.isArray(urls) || urls.length === 0) return;
+
+  if (prefetchAbortController) {
+    try { prefetchAbortController.abort(); } catch {}
+  }
+  const controller = new AbortController();
+  prefetchAbortController = controller;
+  const runToken = ++prefetchRunToken;
+
+  for (const url of urls) {
+    if (runToken !== prefetchRunToken || controller.signal.aborted) break;
+    if (typeof url !== 'string' || !url.startsWith('http')) continue;
+    await fetchAndCacheVideo(url, controller.signal);
   }
 }

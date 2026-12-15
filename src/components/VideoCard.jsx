@@ -170,7 +170,7 @@ function VideoCard({
     };
   }, [video.id, video.videoUrl]);
 
-  // 💰 Guardar en caché local solo cuando el video ya cargó fluido (no compite con el streaming activo)
+  // 💰 Guardar en caché local solo al finalizar la primera vuelta o si el búfer ya está completo (no compite con el streaming activo)
   const handleWarmCache = () => {
     if (!isActive) return;
     const remoteUrl = resolveMediaUrl(video.videoUrl);
@@ -178,6 +178,59 @@ function VideoCard({
       warmCacheAfterWatch(remoteUrl);
     }
   };
+
+  // ⚡ Si el video ya fue precargado en caché mientras el usuario veía el anterior, usarlo al activarse
+  useEffect(() => {
+    if (!isActive || !videoSrc || !videoSrc.startsWith('http')) return;
+    const vid = videoRef.current;
+    if (vid && vid.readyState >= 3) return;
+    let cancelled = false;
+    getCachedVideoUrl(videoSrc)
+      .then((cachedBlobUrl) => {
+        if (cancelled || !cachedBlobUrl) return;
+        const cur = videoRef.current;
+        if (!cur || cur.currentTime < 0.35 || cur.readyState < 3) {
+          setVideoSrc(cachedBlobUrl);
+        }
+      })
+      .catch(() => {});
+    return () => {
+      cancelled = true;
+    };
+  }, [isActive, videoSrc]);
+
+  // 🛡️ Recuperación automática si el video se queda congelado cargando (onWaiting / onStalled)
+  useEffect(() => {
+    if (!isActive || !isBuffering || !isPlaying) return;
+    const watchdog = setTimeout(() => {
+      const vid = videoRef.current;
+      if (!vid || !isActive) return;
+      const remoteUrl = resolveMediaUrl(video.videoUrl);
+      if (remoteUrl && remoteUrl.startsWith('http') && videoSrc && videoSrc.startsWith('http')) {
+        getCachedVideoUrl(remoteUrl)
+          .then((cachedBlobUrl) => {
+            if (cachedBlobUrl && videoRef.current) {
+              const resumeAt = videoRef.current.currentTime || 0;
+              setVideoSrc(cachedBlobUrl);
+              setTimeout(() => {
+                if (videoRef.current) {
+                  try { videoRef.current.currentTime = resumeAt; } catch {}
+                  videoRef.current.play().catch(() => {});
+                }
+              }, 80);
+              return;
+            }
+            vid.play().catch(() => {});
+          })
+          .catch(() => {
+            vid.play().catch(() => {});
+          });
+      } else {
+        vid.play().catch(() => {});
+      }
+    }, 2500);
+    return () => clearTimeout(watchdog);
+  }, [isActive, isBuffering, isPlaying, video.videoUrl, videoSrc]);
 
   const [isScrubbing, setIsScrubbing] = useState(false);
   const [scrubTime, setScrubTime] = useState(0);
@@ -448,6 +501,7 @@ function VideoCard({
           disablePictureInPicture
           disableRemotePlayback
           onWaiting={() => setIsBuffering(true)}
+          onStalled={() => setIsBuffering(true)}
           onPlaying={() => {
             setIsBuffering(false);
             setIsFrameReady(true);
@@ -462,7 +516,6 @@ function VideoCard({
               videoRef.current.playbackRate = 1.0;
             }
           }}
-          onCanPlayThrough={handleWarmCache}
           onLoadedData={() => {
             setIsBuffering(false);
             if (isActive) setIsFrameReady(true);
@@ -496,6 +549,7 @@ function VideoCard({
               });
           }}
           onEnded={() => {
+            handleWarmCache();
             const vid = videoRef.current;
             if (vid && isActive) {
               vid.currentTime = 0;
