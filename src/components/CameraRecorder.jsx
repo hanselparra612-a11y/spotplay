@@ -238,7 +238,6 @@ export default function CameraRecorder({ isOpen, onClose, onFinishRecording }) {
             facingMode,
             width: { ideal: 720 },
             height: { ideal: 1280 },
-            aspectRatio: { ideal: 9 / 16 },
             frameRate: { ideal: 30 },
             latency: { ideal: 0 },
           },
@@ -273,7 +272,6 @@ export default function CameraRecorder({ isOpen, onClose, onFinishRecording }) {
               facingMode,
               width: { ideal: 720 },
               height: { ideal: 1280 },
-              aspectRatio: { ideal: 9 / 16 },
               frameRate: { ideal: 30 },
               latency: { ideal: 0 },
             },
@@ -601,7 +599,6 @@ export default function CameraRecorder({ isOpen, onClose, onFinishRecording }) {
             facingMode,
             width: { ideal: 720 },
             height: { ideal: 1280 },
-            aspectRatio: { ideal: 9 / 16 },
             frameRate: { ideal: 30 },
             latency: { ideal: 0 },
           },
@@ -780,7 +777,7 @@ export default function CameraRecorder({ isOpen, onClose, onFinishRecording }) {
                 transform: `scale(${zoomLevel === '2x' ? 1.5 : 1}) scaleX(${isMirrored ? -1 : 1})`,
                 transformOrigin: 'center center',
               }}
-              className="w-full h-full object-cover transition-all duration-200 cursor-pointer"
+              className="w-full h-full object-contain transition-all duration-200 cursor-pointer"
               autoPlay
               playsInline
               onClick={togglePreviewPlayPause}
@@ -857,7 +854,7 @@ export default function CameraRecorder({ isOpen, onClose, onFinishRecording }) {
               transformOrigin: 'center center',
               willChange: 'transform',
             }}
-            className="w-full h-full object-cover transition-none pointer-events-none"
+            className="w-full h-full object-contain transition-none pointer-events-none"
             autoPlay
             playsInline
             muted
