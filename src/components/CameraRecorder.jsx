@@ -44,6 +44,7 @@ export default function CameraRecorder({ isOpen, onClose, onFinishRecording }) {
 
   // 🔭 Graduación de Imagen: Zoom, Exposición y Espejo (1x Full Screen por defecto)
   const [zoomLevel, setZoomLevel] = useState('1x'); // '0.5x' | '1x' | '2x'
+  const [supportsUltraWide, setSupportsUltraWide] = useState(false);
   const [recordingOrientation, setRecordingOrientation] = useState('portrait'); // 'portrait' (9:16) | 'landscape' (16:9)
   const [recordedBytes, setRecordedBytes] = useState(0);
   const [exposureLevel, setExposureLevel] = useState(1.0); // 0.85, 1.0, 1.2, 1.35
@@ -310,6 +311,20 @@ export default function CameraRecorder({ isOpen, onClose, onFinishRecording }) {
       stopCamera();
     };
   }, [isOpen, facingMode]);
+
+  useEffect(() => {
+    try {
+      const track = stream?.getVideoTracks()?.[0];
+      const caps = track?.getCapabilities ? track.getCapabilities() : null;
+      const hasUltraWide = Boolean(caps?.zoom && typeof caps.zoom.min === 'number' && caps.zoom.min < 0.9);
+      setSupportsUltraWide(hasUltraWide);
+      if (!hasUltraWide && zoomLevel === '0.5x') {
+        setZoomLevel('1x');
+      }
+    } catch {
+      setSupportsUltraWide(false);
+    }
+  }, [stream]);
 
   // Flip Camera
   const toggleFacingMode = () => {
@@ -982,18 +997,20 @@ export default function CameraRecorder({ isOpen, onClose, onFinishRecording }) {
               {recordingOrientation === 'portrait' ? '9:16 Vert' : '16:9 Horiz'}
             </button>
 
-            {/* 🔭 Graduador de Zoom / Lente (0.5x Gran Angular / 1x / 2x) */}
+            {/* 🔭 Graduador de Zoom / Lente (0.5x solo si el navegador expone gran angular real) */}
             <div className="flex flex-col items-center gap-1 bg-black/50 backdrop-blur-md p-1 rounded-2xl border border-white/15 shadow-xl">
-              <button
-                onClick={() => handleSetZoom('0.5x')}
-                className={`w-8 h-6 rounded-xl text-[9px] font-black tracking-wider flex items-center justify-center transition-all ${
-                  zoomLevel === '0.5x'
-                    ? 'bg-cyan-400 text-black shadow-md scale-105'
-                    : 'text-zinc-400 hover:text-white'
-                }`}
-              >
-                0.5x
-              </button>
+              {supportsUltraWide && (
+                <button
+                  onClick={() => handleSetZoom('0.5x')}
+                  className={`w-8 h-6 rounded-xl text-[9px] font-black tracking-wider flex items-center justify-center transition-all ${
+                    zoomLevel === '0.5x'
+                      ? 'bg-cyan-400 text-black shadow-md scale-105'
+                      : 'text-zinc-400 hover:text-white'
+                  }`}
+                >
+                  0.5x
+                </button>
+              )}
               <button
                 onClick={() => handleSetZoom('1x')}
                 className={`w-8 h-6 rounded-xl text-[9px] font-black tracking-wider flex items-center justify-center transition-all ${
