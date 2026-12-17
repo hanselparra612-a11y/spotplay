@@ -53,7 +53,7 @@ export default function CreateMenuModal({
             </div>
             <div>
               <p className="text-xs font-bold text-white">Grabar</p>
-              <p className="text-[10px] text-zinc-400 mt-0.5">Cámara del celular · Sin zoom</p>
+              <p className="text-[10px] text-zinc-400 mt-0.5">Cámara del celular</p>
             </div>
           </button>
 
