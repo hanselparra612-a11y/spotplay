@@ -448,25 +448,36 @@ export default function CameraRecorder({ isOpen, onClose, onFinishRecording }) {
       const previewEl = videoPreviewRef.current;
       stopCanvasRecordingLoop();
 
-      // Si el sensor entrega señal horizontal (videoWidth > videoHeight), recortar en tiempo real a 9:16 vertical (720x1280)
-      if (
-        previewEl &&
-        previewEl.videoWidth > 0 &&
-        previewEl.videoHeight > 0 &&
-        previewEl.videoWidth > previewEl.videoHeight
-      ) {
+      // Respetar la orientación real en la que el usuario sostiene el teléfono/visor:
+      // - Si está en vertical y el sensor entrega horizontal -> recortar a 9:16 (720x1280)
+      // - Si está en horizontal y el sensor entrega vertical -> recortar a 16:9 (1280x720)
+      // - Si la orientación del sensor ya coincide con la de la pantalla -> grabar directo sin recorte
+      const isViewportPortrait =
+        typeof window !== 'undefined' ? window.innerHeight >= window.innerWidth : true;
+      const streamIsLandscape =
+        previewEl && previewEl.videoWidth > 0 && previewEl.videoHeight > 0
+          ? previewEl.videoWidth > previewEl.videoHeight
+          : false;
+      const streamIsPortrait =
+        previewEl && previewEl.videoWidth > 0 && previewEl.videoHeight > 0
+          ? previewEl.videoHeight > previewEl.videoWidth
+          : false;
+      const needsOrientationCrop =
+        (isViewportPortrait && streamIsLandscape) || (!isViewportPortrait && streamIsPortrait);
+
+      if (needsOrientationCrop) {
         const testCanvas = document.createElement('canvas');
         if (typeof testCanvas.captureStream === 'function') {
-          testCanvas.width = 720;
-          testCanvas.height = 1280;
+          testCanvas.width = isViewportPortrait ? 720 : 1280;
+          testCanvas.height = isViewportPortrait ? 1280 : 720;
+          const targetRatio = testCanvas.width / testCanvas.height;
           const ctx = testCanvas.getContext('2d', { alpha: false });
-          const drawVerticalFrame = () => {
+          const drawOrientedFrame = () => {
             if (!videoPreviewRef.current || !recordingCanvasStreamRef.current) return;
             const v = videoPreviewRef.current;
             const vw = v.videoWidth;
             const vh = v.videoHeight;
             if (vw > 0 && vh > 0) {
-              const targetRatio = 9 / 16;
               let sx = 0;
               let sy = 0;
               let sw = vw;
@@ -486,7 +497,7 @@ export default function CameraRecorder({ isOpen, onClose, onFinishRecording }) {
               ctx.drawImage(v, sx, sy, sw, sh, 0, 0, testCanvas.width, testCanvas.height);
               ctx.restore();
             }
-            recordingCanvasRafRef.current = requestAnimationFrame(drawVerticalFrame);
+            recordingCanvasRafRef.current = requestAnimationFrame(drawOrientedFrame);
           };
 
           const canvasStream = testCanvas.captureStream(30);
@@ -496,7 +507,7 @@ export default function CameraRecorder({ isOpen, onClose, onFinishRecording }) {
             ...stream.getAudioTracks(),
           ];
           recordStream = new MediaStream(combinedTracks);
-          recordingCanvasRafRef.current = requestAnimationFrame(drawVerticalFrame);
+          recordingCanvasRafRef.current = requestAnimationFrame(drawOrientedFrame);
         }
       }
 
