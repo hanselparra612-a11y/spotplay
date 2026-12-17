@@ -66,6 +66,21 @@ export default function CameraRecorder({ isOpen, onClose, onFinishRecording }) {
   const videoPreviewRef = useRef(null);
   const recordedVideoRef = useRef(null);
   const mediaRecorderRef = useRef(null);
+  const recordingCanvasRafRef = useRef(null);
+  const recordingCanvasStreamRef = useRef(null);
+
+  const stopCanvasRecordingLoop = () => {
+    if (recordingCanvasRafRef.current) {
+      cancelAnimationFrame(recordingCanvasRafRef.current);
+      recordingCanvasRafRef.current = null;
+    }
+    if (recordingCanvasStreamRef.current) {
+      try {
+        recordingCanvasStreamRef.current.getTracks().forEach((t) => t.stop());
+      } catch {}
+      recordingCanvasStreamRef.current = null;
+    }
+  };
   const timerIntervalRef = useRef(null);
 
   // 🎙️ Iniciar Analizador de Micrófono
@@ -165,6 +180,7 @@ export default function CameraRecorder({ isOpen, onClose, onFinishRecording }) {
 
   const stopCamera = () => {
     stopAudioMeter();
+    stopCanvasRecordingLoop();
     if (mediaRecorderRef.current && mediaRecorderRef.current.state !== 'inactive') {
       try {
         mediaRecorderRef.current.stop();
@@ -222,6 +238,7 @@ export default function CameraRecorder({ isOpen, onClose, onFinishRecording }) {
             facingMode,
             width: { ideal: 720 },
             height: { ideal: 1280 },
+            aspectRatio: { ideal: 9 / 16 },
             frameRate: { ideal: 30 },
             latency: { ideal: 0 },
           },
@@ -256,6 +273,7 @@ export default function CameraRecorder({ isOpen, onClose, onFinishRecording }) {
               facingMode,
               width: { ideal: 720 },
               height: { ideal: 1280 },
+              aspectRatio: { ideal: 9 / 16 },
               frameRate: { ideal: 30 },
               latency: { ideal: 0 },
             },
@@ -426,12 +444,68 @@ export default function CameraRecorder({ isOpen, onClose, onFinishRecording }) {
         audioBitsPerSecond: 96000,   // 96 kbps: voz y música claras con mínimo peso
       };
 
+      let recordStream = stream;
+      const previewEl = videoPreviewRef.current;
+      stopCanvasRecordingLoop();
+
+      // Si el sensor entrega señal horizontal (videoWidth > videoHeight), recortar en tiempo real a 9:16 vertical (720x1280)
+      if (
+        previewEl &&
+        previewEl.videoWidth > 0 &&
+        previewEl.videoHeight > 0 &&
+        previewEl.videoWidth > previewEl.videoHeight
+      ) {
+        const testCanvas = document.createElement('canvas');
+        if (typeof testCanvas.captureStream === 'function') {
+          testCanvas.width = 720;
+          testCanvas.height = 1280;
+          const ctx = testCanvas.getContext('2d', { alpha: false });
+          const drawVerticalFrame = () => {
+            if (!videoPreviewRef.current || !recordingCanvasStreamRef.current) return;
+            const v = videoPreviewRef.current;
+            const vw = v.videoWidth;
+            const vh = v.videoHeight;
+            if (vw > 0 && vh > 0) {
+              const targetRatio = 9 / 16;
+              let sx = 0;
+              let sy = 0;
+              let sw = vw;
+              let sh = vh;
+              if (vw / vh > targetRatio) {
+                sw = Math.round(vh * targetRatio);
+                sx = Math.round((vw - sw) / 2);
+              } else {
+                sh = Math.round(vw / targetRatio);
+                sy = Math.round((vh - sh) / 2);
+              }
+              ctx.save();
+              if (isMirrored) {
+                ctx.translate(testCanvas.width, 0);
+                ctx.scale(-1, 1);
+              }
+              ctx.drawImage(v, sx, sy, sw, sh, 0, 0, testCanvas.width, testCanvas.height);
+              ctx.restore();
+            }
+            recordingCanvasRafRef.current = requestAnimationFrame(drawVerticalFrame);
+          };
+
+          const canvasStream = testCanvas.captureStream(30);
+          recordingCanvasStreamRef.current = canvasStream;
+          const combinedTracks = [
+            ...canvasStream.getVideoTracks(),
+            ...stream.getAudioTracks(),
+          ];
+          recordStream = new MediaStream(combinedTracks);
+          recordingCanvasRafRef.current = requestAnimationFrame(drawVerticalFrame);
+        }
+      }
+
       let mediaRecorder;
       try {
-        mediaRecorder = new MediaRecorder(stream, options);
+        mediaRecorder = new MediaRecorder(recordStream, options);
       } catch (errOptions) {
         console.warn('Bitrate personalizado no soportado por este móvil, usando códec acelerado por defecto:', errOptions);
-        mediaRecorder = new MediaRecorder(stream, selectedMime ? { mimeType: selectedMime } : {});
+        mediaRecorder = new MediaRecorder(recordStream, selectedMime ? { mimeType: selectedMime } : {});
       }
       mediaRecorderRef.current = mediaRecorder;
 
@@ -442,6 +516,7 @@ export default function CameraRecorder({ isOpen, onClose, onFinishRecording }) {
       };
 
       mediaRecorder.onstop = () => {
+        stopCanvasRecordingLoop();
         if (chunks.length === 0) {
           console.warn('MediaRecorder finalizó sin datos grabados.');
           return;
@@ -515,6 +590,7 @@ export default function CameraRecorder({ isOpen, onClose, onFinishRecording }) {
             facingMode,
             width: { ideal: 720 },
             height: { ideal: 1280 },
+            aspectRatio: { ideal: 9 / 16 },
             frameRate: { ideal: 30 },
             latency: { ideal: 0 },
           },
