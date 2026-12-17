@@ -402,6 +402,35 @@ export default function App() {
 
   const containerRef = useRef(null);
   const videoRefs = useRef([]);
+  const nativeCameraInputRef = useRef(null);
+
+  const handleNativeCameraCapture = (e) => {
+    const file = e.target.files?.[0];
+    e.target.value = '';
+    if (!file) return;
+    if (file.size > 280 * 1024 * 1024) {
+      alert(`⚠️ Este video pesa ${(file.size / (1024 * 1024)).toFixed(1)} MB.\nEl tamaño máximo permitido es de 280 MB (hasta 2 minutos).`);
+      return;
+    }
+    const previewUrl = URL.createObjectURL(file);
+    try {
+      const tempVideo = document.createElement('video');
+      tempVideo.preload = 'metadata';
+      tempVideo.src = previewUrl;
+      tempVideo.onloadedmetadata = () => {
+        if (tempVideo.duration > 124) {
+          const mins = Math.floor(tempVideo.duration / 60);
+          const secs = Math.round(tempVideo.duration % 60);
+          alert(`⏱️ Este video dura ${mins}m ${secs}s.\nEn Spot Play la duración máxima es de 2 minutos (120 segundos).`);
+          try { URL.revokeObjectURL(previewUrl); } catch {}
+          setIsUploadOpen(false);
+          setUploadPreFill({ videoUrl: null, videoBlob: null, sound: null });
+        }
+      };
+    } catch {}
+    setUploadPreFill({ videoUrl: previewUrl, videoBlob: file, sound: null });
+    setIsUploadOpen(true);
+  };
 
   // Cargar videos persistidos en servidor compartido e IndexedDB al abrir la app
   useEffect(() => {
@@ -2390,10 +2419,30 @@ export default function App() {
         />
 
         {/* 🚀 Create Menu Modal */}
+        <input
+          ref={nativeCameraInputRef}
+          type="file"
+          accept="video/*"
+          capture="environment"
+          className="hidden"
+          onChange={handleNativeCameraCapture}
+        />
         <CreateMenuModal
           isOpen={isCreateMenuOpen}
           currentUser={currentUser}
           onClose={() => setIsCreateMenuOpen(false)}
+          onRecordNativeVideo={() => {
+            if (!currentUser || currentUser.id === 'guest') {
+              setIsAuthOpen(true);
+              return;
+            }
+            if (nativeCameraInputRef.current) {
+              nativeCameraInputRef.current.click();
+            } else {
+              setUploadPreFill({ videoUrl: null, sound: null });
+              setIsCameraOpen(true);
+            }
+          }}
           onRecordVideo={() => {
             if (!currentUser || currentUser.id === 'guest') {
               setIsAuthOpen(true);

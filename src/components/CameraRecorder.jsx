@@ -44,6 +44,7 @@ export default function CameraRecorder({ isOpen, onClose, onFinishRecording }) {
 
   // 🔭 Graduación de Imagen: Zoom, Exposición y Espejo (1x Full Screen por defecto)
   const [zoomLevel, setZoomLevel] = useState('1x'); // '0.5x' | '1x' | '2x'
+  const [recordingOrientation, setRecordingOrientation] = useState('portrait'); // 'portrait' (9:16) | 'landscape' (16:9)
   const [exposureLevel, setExposureLevel] = useState(1.0); // 0.85, 1.0, 1.2, 1.35
   const [isMirrored, setIsMirrored] = useState(true);
   const [showToast, setShowToast] = useState(null);
@@ -450,8 +451,7 @@ export default function CameraRecorder({ isOpen, onClose, onFinishRecording }) {
       // - Si está en vertical y el sensor entrega horizontal -> recortar a 9:16 (720x1280)
       // - Si está en horizontal y el sensor entrega vertical -> recortar a 16:9 (1280x720)
       // - Si la orientación del sensor ya coincide con la de la pantalla -> grabar directo sin recorte
-      const isViewportPortrait =
-        typeof window !== 'undefined' ? window.innerHeight >= window.innerWidth : true;
+      const isViewportPortrait = recordingOrientation === 'portrait';
       const streamIsLandscape =
         previewEl && previewEl.videoWidth > 0 && previewEl.videoHeight > 0
           ? previewEl.videoWidth > previewEl.videoHeight
@@ -777,7 +777,7 @@ export default function CameraRecorder({ isOpen, onClose, onFinishRecording }) {
                 transform: `scale(${zoomLevel === '2x' ? 1.5 : 1}) scaleX(${isMirrored ? -1 : 1})`,
                 transformOrigin: 'center center',
               }}
-              className="w-full h-full object-contain transition-all duration-200 cursor-pointer"
+              className="w-full h-full object-cover transition-all duration-200 cursor-pointer"
               autoPlay
               playsInline
               onClick={togglePreviewPlayPause}
@@ -854,7 +854,7 @@ export default function CameraRecorder({ isOpen, onClose, onFinishRecording }) {
               transformOrigin: 'center center',
               willChange: 'transform',
             }}
-            className="w-full h-full object-contain transition-none pointer-events-none"
+            className="w-full h-full object-cover transition-none pointer-events-none"
             autoPlay
             playsInline
             muted
@@ -948,9 +948,23 @@ export default function CameraRecorder({ isOpen, onClose, onFinishRecording }) {
           </div>
         )}
 
-        {/* Right side studio tools (Graduación de Imagen: Zoom, Luz, Espejo, Filtros, Timer) */}
+        {/* Right side studio tools (Graduación de Imagen: Orientación, Zoom, Luz, Espejo, Filtros, Timer) */}
         {!recordedVideoUrl && !isRecording && (
           <div className="absolute right-3 top-16 z-20 flex flex-col items-center gap-2.5">
+            {/* 📐 Selector explícito Vertical 9:16 / Horizontal 16:9 */}
+            <button
+              type="button"
+              onClick={() => setRecordingOrientation((prev) => (prev === 'portrait' ? 'landscape' : 'portrait'))}
+              className={`px-2 py-1.5 rounded-xl border text-[9px] font-black tracking-wide shadow-xl transition-all active:scale-95 ${
+                recordingOrientation === 'landscape'
+                  ? 'bg-[#ffb800] text-black border-amber-200'
+                  : 'bg-black/55 text-white border-white/20'
+              }`}
+              title="Cambiar orientación de grabación"
+            >
+              {recordingOrientation === 'portrait' ? '9:16 Vert' : '16:9 Horiz'}
+            </button>
+
             {/* 🔭 Graduador de Zoom / Lente (0.5x Gran Angular / 1x / 2x) */}
             <div className="flex flex-col items-center gap-1 bg-black/50 backdrop-blur-md p-1 rounded-2xl border border-white/15 shadow-xl">
               <button

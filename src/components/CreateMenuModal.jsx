@@ -4,6 +4,7 @@ import { X, Camera, Sparkles, Upload } from 'lucide-react';
 export default function CreateMenuModal({
   isOpen,
   onClose,
+  onRecordNativeVideo,
   onRecordVideo,
   onUploadVideo,
 }) {
@@ -28,13 +29,17 @@ export default function CreateMenuModal({
           </button>
         </div>
 
-        {/* 2 Action Cards: Grabar + Subir Video */}
+        {/* 2 Action Cards: Grabar (Cámara Nativa) + Subir Video (Galería) */}
         <div className="grid grid-cols-2 gap-3">
-          {/* 1. Grabar con Cámara */}
+          {/* 1. Grabar con Cámara Nativa del Celular (Sin zoom, vertical/horizontal real) */}
           <button
             onClick={() => {
               onClose();
-              onRecordVideo();
+              if (onRecordNativeVideo) {
+                onRecordNativeVideo();
+              } else if (onRecordVideo) {
+                onRecordVideo();
+              }
             }}
             className="p-4 rounded-2xl bg-white/5 hover:bg-white/10 border border-white/10 flex flex-col items-center text-center gap-2.5 group active:scale-95 transition-all shadow-lg cursor-pointer"
           >
@@ -43,7 +48,7 @@ export default function CreateMenuModal({
             </div>
             <div>
               <p className="text-xs font-bold text-white">Grabar</p>
-              <p className="text-[10px] text-zinc-400 mt-0.5">Cámara y audio</p>
+              <p className="text-[10px] text-zinc-400 mt-0.5">Cámara del celular · Sin zoom</p>
             </div>
           </button>
 
@@ -67,6 +72,18 @@ export default function CreateMenuModal({
             </div>
           </button>
         </div>
+
+        {/* Opción secundaria: Cámara interna con filtros y aro de luz */}
+        <button
+          onClick={() => {
+            onClose();
+            if (onRecordVideo) onRecordVideo();
+          }}
+          className="mt-3 w-full py-2.5 px-3 rounded-xl bg-white/5 hover:bg-white/10 border border-white/10 text-zinc-300 text-[11px] font-bold flex items-center justify-center gap-2 active:scale-98 transition-all cursor-pointer"
+        >
+          <Sparkles size={13} className="text-[#ffb800]" />
+          <span>Cámara Spot Play con Efectos y Aro de Luz</span>
+        </button>
       </div>
     </div>
   );
