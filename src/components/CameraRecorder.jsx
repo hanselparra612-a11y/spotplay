@@ -45,6 +45,7 @@ export default function CameraRecorder({ isOpen, onClose, onFinishRecording }) {
   // 🔭 Graduación de Imagen: Zoom, Exposición y Espejo (1x Full Screen por defecto)
   const [zoomLevel, setZoomLevel] = useState('1x'); // '0.5x' | '1x' | '2x'
   const [recordingOrientation, setRecordingOrientation] = useState('portrait'); // 'portrait' (9:16) | 'landscape' (16:9)
+  const [recordedBytes, setRecordedBytes] = useState(0);
   const [exposureLevel, setExposureLevel] = useState(1.0); // 0.85, 1.0, 1.2, 1.35
   const [isMirrored, setIsMirrored] = useState(true);
   const [showToast, setShowToast] = useState(null);
@@ -518,9 +519,17 @@ export default function CameraRecorder({ isOpen, onClose, onFinishRecording }) {
       }
       mediaRecorderRef.current = mediaRecorder;
 
+      let totalBytes = 0;
+      const MAX_RECORD_BYTES = 275 * 1024 * 1024; // Tope de seguridad justo antes de 280 MB
+
       mediaRecorder.ondataavailable = (e) => {
         if (e.data.size > 0) {
           chunks.push(e.data);
+          totalBytes += e.data.size;
+          setRecordedBytes(totalBytes);
+          if (totalBytes >= MAX_RECORD_BYTES && mediaRecorder.state === 'recording') {
+            stopRecording();
+          }
         }
       };
 
@@ -553,8 +562,9 @@ export default function CameraRecorder({ isOpen, onClose, onFinishRecording }) {
         }
       };
 
-      // Iniciar grabación en streaming continuo para latencia cero sin bloqueos de fotogramas
-      mediaRecorder.start();
+      // Iniciar grabación con medición por segundo para detener automáticamente antes de superar 280 MB
+      setRecordedBytes(0);
+      mediaRecorder.start(1000);
       setIsRecording(true);
       setRecordingSeconds(0);
 
@@ -927,14 +937,21 @@ export default function CameraRecorder({ isOpen, onClose, onFinishRecording }) {
             </div>
           )}
 
-          {/* Flip camera */}
+          {/* Flip camera + límite visible de 280 MB */}
           {!recordedVideoUrl && (
-            <button
-              onClick={toggleFacingMode}
-              className="w-9 h-9 rounded-full bg-black/30 backdrop-blur-md flex items-center justify-center text-white hover:bg-black/50 active:scale-90"
-            >
-              <RotateCcw size={18} />
-            </button>
+            <div className="flex items-center gap-2">
+              <span className="px-2.5 py-1 rounded-full bg-black/45 border border-white/15 text-[10px] font-bold text-zinc-200 backdrop-blur-md">
+                {isRecording
+                  ? `${(recordedBytes / (1024 * 1024)).toFixed(1)} / 280 MB`
+                  : 'Máx 2m · 280 MB'}
+              </span>
+              <button
+                onClick={toggleFacingMode}
+                className="w-9 h-9 rounded-full bg-black/30 backdrop-blur-md flex items-center justify-center text-white hover:bg-black/50 active:scale-90"
+              >
+                <RotateCcw size={18} />
+              </button>
+            </div>
           )}
         </div>
 

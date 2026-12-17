@@ -29,6 +29,11 @@ export default function CreateMenuModal({
           </button>
         </div>
 
+        {/* Aviso previo de duración y peso máximo */}
+        <div className="mb-3.5 px-3 py-2 rounded-xl bg-amber-400/10 border border-amber-400/30 text-[11px] font-semibold text-amber-200 flex items-center justify-center gap-2 text-center">
+          <span>⏱️ Máx. <strong>2 minutos</strong> • 📦 Hasta <strong>280 MB</strong> por video</span>
+        </div>
+
         {/* 2 Action Cards: Grabar (Cámara Nativa) + Subir Video (Galería) */}
         <div className="grid grid-cols-2 gap-3">
           {/* 1. Grabar con Cámara Nativa del Celular (Sin zoom, vertical/horizontal real) */}
