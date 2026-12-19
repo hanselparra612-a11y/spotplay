@@ -11,10 +11,12 @@ function CreatorVideoThumb({ video }) {
   const [extractedThumb, setExtractedThumb] = useState(null);
 
   const rawThumb = video.cover || video.thumbnail;
-  const isDataThumb = rawThumb && typeof rawThumb === 'string' && rawThumb.startsWith('data:image');
+  const isDataThumb = typeof rawThumb === 'string' && rawThumb.startsWith('data:image');
+  const isRemoteThumb = typeof rawThumb === 'string' && /^https?:\/\//i.test(rawThumb);
+  const isLegacyLocalThumb = typeof rawThumb === 'string' && rawThumb.startsWith('/uploads/thumbnails/');
   const isUserUpload = Boolean(video.isUserUploaded || (video.id && video.id.startsWith('uploaded-')));
 
-  const thumbUrl = (isUserUpload && !isDataThumb)
+  const thumbUrl = (isUserUpload && !isDataThumb && !isRemoteThumb && isLegacyLocalThumb)
     ? ''
     : (rawThumb ? resolveMediaUrl(rawThumb) : '');
   const videoUrl = video.videoUrl ? resolveMediaUrl(video.videoUrl) : '';

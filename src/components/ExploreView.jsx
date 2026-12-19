@@ -12,10 +12,12 @@ function ExploreVideoThumb({ video, className = "w-full h-full object-cover" }) 
   const [extractedThumb, setExtractedThumb] = useState(null);
 
   const rawThumb = video?.cover || video?.thumbnail;
-  const isDataThumb = rawThumb && typeof rawThumb === 'string' && rawThumb.startsWith('data:image');
+  const isDataThumb = typeof rawThumb === 'string' && rawThumb.startsWith('data:image');
+  const isRemoteThumb = typeof rawThumb === 'string' && /^https?:\/\//i.test(rawThumb);
+  const isLegacyLocalThumb = typeof rawThumb === 'string' && rawThumb.startsWith('/uploads/thumbnails/');
   const isUserUpload = Boolean(video?.isUserUploaded || (video?.id && video?.id.startsWith('uploaded-')));
 
-  const resolvedThumb = (isUserUpload && !isDataThumb)
+  const resolvedThumb = (isUserUpload && !isDataThumb && !isRemoteThumb && isLegacyLocalThumb)
     ? ''
     : (rawThumb ? resolveMediaUrl(rawThumb) : '');
   const resolvedVideo = video?.videoUrl ? resolveMediaUrl(video.videoUrl) : '';

@@ -37,12 +37,13 @@ function ProfileVideoThumb({ vid }) {
   const [extractedThumb, setExtractedThumb] = useState(null);
 
   const rawThumb = vid.cover || vid.thumbnail;
-  const isDataThumb = rawThumb && typeof rawThumb === 'string' && rawThumb.startsWith('data:image');
+  const isDataThumb = typeof rawThumb === 'string' && rawThumb.startsWith('data:image');
+  const isRemoteThumb = typeof rawThumb === 'string' && /^https?:\/\//i.test(rawThumb);
+  const isLegacyLocalThumb = typeof rawThumb === 'string' && rawThumb.startsWith('/uploads/thumbnails/');
   const isUserUpload = Boolean(vid.isUserUploaded || (vid.id && vid.id.startsWith('uploaded-')));
 
-  // Si es video subido por el usuario y no tiene miniatura data:image embebida,
-  // omitir peticiones 404 a Render y activar extracción local inmediata
-  const thumbUrl = (isUserUpload && !isDataThumb)
+  // Solo omitir rutas heredadas locales /uploads/thumbnails/ si es subida local sin miniatura real en R2/data:image
+  const thumbUrl = (isUserUpload && !isDataThumb && !isRemoteThumb && isLegacyLocalThumb)
     ? ''
     : (rawThumb ? resolveMediaUrl(rawThumb) : '');
   const videoUrl = vid.videoUrl ? resolveMediaUrl(vid.videoUrl) : '';
